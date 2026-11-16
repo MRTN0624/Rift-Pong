@@ -35,11 +35,11 @@ export class VictoryScene extends Phaser.Scene {
         // Panel central de resultados.
         this.crearPanelVictoria();
 
-        // Botones de navegación.
+        // Botones de navegación.        
         this.crearBoton(
             400, 440,
             'VOLVER A JUGAR',
-            '#00E5FF',
+            '#66E8A5',
             () => {
                 this.scene.start('GameScene', {
                     modoJuego: this.modoJuego,
@@ -51,9 +51,10 @@ export class VictoryScene extends Phaser.Scene {
         this.crearBoton(
             400, 525,
             'VOLVER AL MENÚ',
-            '#FF4F91',
+            '#FFB454',
             () => this.scene.start('MenuScene')
         );
+
     }
 
     // ==========================================

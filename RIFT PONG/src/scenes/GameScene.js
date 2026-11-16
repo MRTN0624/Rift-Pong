@@ -130,12 +130,14 @@ export class GameScene extends Phaser.Scene {
         this.tiempoVidaPortales = 0;
         this.animacionPortales = 0;
 
+        
         this.crearBoton(
             720, 35, 'PAUSA',
-            '#C86BFF', '#C86BFF',
+            '#8FAEFF', '#8FAEFF',
             () => this.alternarPausa(),
             125, 18
         );
+
 
         this.crearMenuPausa();
     }
@@ -887,7 +889,7 @@ export class GameScene extends Phaser.Scene {
         // Dimensiones del panel.
         const ancho = 430;
         const alto = 420;
-        const colorNeon = 0xC86BFF;
+        const colorNeon = 0x8FAEFF;
 
         // Fondo oscuro, coherente con los botones.
         const panel = this.add.rectangle(
@@ -967,26 +969,27 @@ export class GameScene extends Phaser.Scene {
         );
 
         // Título de pausa.
+        
         const titulo = this.add.text(
             400, 155, 'PAUSA', {
                 fontSize: '48px',
                 fontFamily: 'Arial',
-                color: '#C86BFF',
+                color: '#8FAEFF',
                 fontStyle: 'bold'
             }
         ).setOrigin(0.5);
 
-        // Resplandor del título.
         titulo.setShadow(
-            0, 0, '#C86BFF', 15, true, true
+            0, 0, '#8FAEFF', 15, true, true
         );
+
 
         // Botón CONTINUAR.
         const continuar = this.crearBoton(
             400, 250,
             'CONTINUAR',
-            '#00E5FF',
-            '#00E5FF',
+            '#66E8A5',
+            '#66E8A5',
             () => this.alternarPausa()
         );
 
@@ -1006,8 +1009,8 @@ export class GameScene extends Phaser.Scene {
         const volver = this.crearBoton(
             400, 420,
             'VOLVER AL MENÚ',
-            '#FF4F91',
-            '#FF4F91',
+            '#FFB454',
+            '#FFB454',
             () => this.scene.start('MenuScene'),
             290,
             23
