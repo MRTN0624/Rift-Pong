@@ -143,7 +143,7 @@ export class GameScene extends Phaser.Scene {
                 fontStyle: 'bold',
                 color: '#00E5FF'
             }
-        ).setOrigin(0.5).setDepth(15);
+        ).setResolution(2).setOrigin(0.5).setDepth(15);
 
         this.textoPuntos2 = this.add.text(
             490, 59, '0', {
@@ -152,7 +152,7 @@ export class GameScene extends Phaser.Scene {
                 fontStyle: 'bold',
                 color: '#FF4F91'
             }
-        ).setOrigin(0.5).setDepth(15);
+        ).setResolution(2).setOrigin(0.5).setDepth(15);
 
         this.ultimoJugador = null;
 
@@ -885,7 +885,7 @@ export class GameScene extends Phaser.Scene {
             fontSize: `${fuente}px`,
             fontStyle: 'bold',
             color: '#FFFFFF'
-        }).setOrigin(0.5);
+        }).setResolution(2).setOrigin(0.5);
 
         // Orden de dibujo.
         contenedor.add([
@@ -1026,7 +1026,7 @@ export class GameScene extends Phaser.Scene {
                 color: '#8FAEFF',
                 fontStyle: 'bold'
             }
-        ).setOrigin(0.5);
+        ).setResolution(2).setOrigin(0.5);
 
         // Resplandor del título.
         titulo.setShadow(

@@ -209,7 +209,7 @@ export class VictoryScene extends Phaser.Scene {
                 color: '#B6A6C5',
                 letterSpacing: 3
             }
-        ).setOrigin(0.5).setDepth(5);
+        ).setResolution(2).setOrigin(0.5).setDepth(5);
 
         // Pequeña línea decorativa.
         const linea = this.add.graphics().setDepth(5);
@@ -337,7 +337,7 @@ export class VictoryScene extends Phaser.Scene {
                 fontFamily: 'Arial',
                 fontSize: '43px'
             }
-        ).setOrigin(0.5).setDepth(5);
+        ).setResolution(2).setOrigin(0.5).setDepth(5);
 
         trofeo.setShadow(
             0, 0,
@@ -356,7 +356,7 @@ export class VictoryScene extends Phaser.Scene {
                 color: '#B6A6C5',
                 letterSpacing: 3
             }
-        ).setOrigin(0.5).setDepth(5);
+        ).setResolution(2).setOrigin(0.5).setDepth(5);
 
         // Nombre del ganador.
         const ganador = this.add.text(
@@ -368,7 +368,7 @@ export class VictoryScene extends Phaser.Scene {
                 fontStyle: 'bold',
                 color: this.colorGanador
             }
-        ).setOrigin(0.5).setDepth(5);
+        ).setResolution(2).setOrigin(0.5).setDepth(5);
 
         ganador.setShadow(
             0, 0,
@@ -385,7 +385,7 @@ export class VictoryScene extends Phaser.Scene {
                 fontSize: '16px',
                 color: '#B6A6C5'
             }
-        ).setOrigin(0.5).setDepth(5);
+        ).setResolution(2).setOrigin(0.5).setDepth(5);
     }
 
     // ==========================================
@@ -512,7 +512,7 @@ export class VictoryScene extends Phaser.Scene {
                 fontStyle: 'bold',
                 color: '#FFFFFF'
             }
-        ).setOrigin(0.5);
+        ).setResolution(2).setOrigin(0.5);
 
         contenedor.add([
             fondo,

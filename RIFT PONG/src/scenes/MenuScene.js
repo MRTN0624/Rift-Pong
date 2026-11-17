@@ -1,4 +1,3 @@
-
 import Phaser from 'phaser';
 
 export class MenuScene extends Phaser.Scene {
@@ -22,7 +21,7 @@ export class MenuScene extends Phaser.Scene {
                 stroke: '#005A75',
                 strokeThickness: 5
             }
-        ).setOrigin(0.5).setDepth(5);
+        ).setResolution(2).setOrigin(0.5).setDepth(5);
 
         this.tituloRift.setShadow(
             0, 0, '#00E5FF', 22, true, true
@@ -37,7 +36,7 @@ export class MenuScene extends Phaser.Scene {
                 stroke: '#792044',
                 strokeThickness: 4
             }
-        ).setOrigin(0.5).setDepth(5);
+        ).setResolution(2).setOrigin(0.5).setDepth(5);
 
         this.tituloPong.setShadow(
             0, 0, '#FF4F91', 20, true, true
@@ -457,7 +456,7 @@ export class MenuScene extends Phaser.Scene {
                 fontStyle: 'bold',
                 color: '#FFE066'
             }
-        ).setOrigin(0.5);
+        ).setResolution(2).setOrigin(0.5);
 
         const volver = this.crearBoton(
             465, 'VOLVER', '#FF4F91',
@@ -485,7 +484,7 @@ export class MenuScene extends Phaser.Scene {
                 fontStyle: 'bold',
                 color: '#FFE066'
             }
-        ).setOrigin(0.5);
+        ).setResolution(2).setOrigin(0.5);
 
         const volver = this.crearBoton(
             465, 'VOLVER', '#FFB454',
@@ -508,7 +507,7 @@ export class MenuScene extends Phaser.Scene {
             fontSize: '20px',
             fontStyle: 'bold',
             color
-        }).setOrigin(0.5);
+        }).setResolution(2).setOrigin(0.5);
     }
 
     crearBoton(y, texto, color, accion) {
@@ -622,7 +621,7 @@ export class MenuScene extends Phaser.Scene {
             fontSize: '22px',
             fontStyle: 'bold',
             color: '#FFFFFF'
-        }).setOrigin(0.5);
+        }).setResolution(2).setOrigin(0.5);
 
         // Orden de dibujo:
         // fondo -> marco completo -> texto.
@@ -695,7 +694,7 @@ export class MenuScene extends Phaser.Scene {
                 fontStyle: 'bold',
                 color: '#FFFFFF'
             }
-        ).setOrigin(0.5).setDepth(101);
+        ).setResolution(2).setOrigin(0.5).setDepth(101);
 
         fondo.on('pointerdown', () => {
             fondo.destroy();
