@@ -54,7 +54,8 @@ export class VictoryScene extends Phaser.Scene {
             '#FFB454',
             () => this.scene.start('MenuScene')
         );
-
+        this.cameras.main.setZoom(2);
+        this.cameras.main.centerOn(400, 300);
     }
 
     // ==========================================

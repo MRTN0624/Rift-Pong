@@ -26,7 +26,7 @@ module.exports = {
     }),
     // Copia los recursos (audio, imágenes...) a dist/assets
     new CopyWebpackPlugin({
-      patterns: [{ from: 'public/assets', to: 'assets' }]
+      patterns: [{ from: 'public/assets', to: 'assets', noErrorOnMissing: true }]
     })
   ],
 

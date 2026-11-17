@@ -11,8 +11,20 @@ document.addEventListener('contextmenu', (event) => {
 
 const config = {
     type: Phaser.AUTO,
-    width: 800,
-    height: 600,
+    // Coordenadas logicas del juego: las escenas no cambian.
+    width: 1600,
+    height: 1200,
+
+    scale: {
+        mode: Phaser.Scale.FIT,
+        autoCenter: Phaser.Scale.CENTER_BOTH
+    },
+
+    render: {
+        antialias: true,
+        pixelArt: false,
+        roundPixels: false
+    },
 
     physics: {
         default: 'arcade',

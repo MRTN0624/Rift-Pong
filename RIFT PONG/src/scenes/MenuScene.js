@@ -48,6 +48,9 @@ export class MenuScene extends Phaser.Scene {
             .setDepth(10);
 
         this.mostrarMenuPrincipal();
+
+        this.cameras.main.setZoom(2);
+        this.cameras.main.centerOn(400, 300);
     }
 
     // ==========================================

@@ -16,7 +16,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     create() {
-        this.cameras.main.setBackgroundColor('#000000');
+        this.cameras.main.setBackgroundColor('#050611');
 
         this.partidaTerminada = false;
         this.enPausa = false;
@@ -105,23 +105,54 @@ export class GameScene extends Phaser.Scene {
         this.brilloPuntos1 = 0;
         this.brilloPuntos2 = 0;
 
+        // Recuadros oscuros con contorno neón detrás de las puntuaciones.
+        // No se superponen a la división central ni al botón PAUSA.
+        const crearRecuadroPuntos = (x, color) => {
+            const fondoPuntos = this.add.rectangle(
+                x, 59, 88, 70, 0x0D1225, 0.88
+            ).setDepth(14);
+            const marcoPuntos = this.add.graphics().setDepth(14);
+            marcoPuntos.lineStyle(6, color, 0.06);
+            marcoPuntos.strokeRect(x - 44, 24, 88, 70);
+            marcoPuntos.lineStyle(2, color, 0.46);
+            marcoPuntos.strokeRect(x - 44, 24, 88, 70);
+            marcoPuntos.lineStyle(3, color, 0.82);
+            const izq = x - 44;
+            const der = x + 44;
+            const arriba = 24;
+            const abajo = 94;
+            const esquina = 14;
+            marcoPuntos.lineBetween(izq, arriba + esquina, izq, arriba);
+            marcoPuntos.lineBetween(izq, arriba, izq + esquina, arriba);
+            marcoPuntos.lineBetween(der - esquina, arriba, der, arriba);
+            marcoPuntos.lineBetween(der, arriba, der, arriba + esquina);
+            marcoPuntos.lineBetween(izq, abajo - esquina, izq, abajo);
+            marcoPuntos.lineBetween(izq, abajo, izq + esquina, abajo);
+            marcoPuntos.lineBetween(der - esquina, abajo, der, abajo);
+            marcoPuntos.lineBetween(der, abajo, der, abajo - esquina);
+            return { fondoPuntos, marcoPuntos };
+        };
+
+        this.recuadroPuntos1 = crearRecuadroPuntos(310, 0x00E5FF);
+        this.recuadroPuntos2 = crearRecuadroPuntos(490, 0xFF4F91);
+
         this.textoPuntos1 = this.add.text(
-            300, 30, '0', {
+            310, 59, '0', {
                 fontSize: '44px',
                 fontFamily: 'Arial',
                 fontStyle: 'bold',
                 color: '#00E5FF'
             }
-        ).setDepth(15);
+        ).setOrigin(0.5).setDepth(15);
 
         this.textoPuntos2 = this.add.text(
-            480, 30, '0', {
+            490, 59, '0', {
                 fontSize: '44px',
                 fontFamily: 'Arial',
                 fontStyle: 'bold',
                 color: '#FF4F91'
             }
-        ).setDepth(15);
+        ).setOrigin(0.5).setDepth(15);
 
         this.ultimoJugador = null;
 
@@ -130,45 +161,64 @@ export class GameScene extends Phaser.Scene {
         this.tiempoVidaPortales = 0;
         this.animacionPortales = 0;
 
-        
-        this.crearBoton(
+        this.botonPausa = this.crearBoton(
             720, 35, 'PAUSA',
             '#8FAEFF', '#8FAEFF',
             () => this.alternarPausa(),
             125, 18
         );
-
+        // Visible por encima de todos los objetos del juego,
+        // pero por debajo del panel de pausa.
+        this.botonPausa.setDepth(60);
 
         this.crearMenuPausa();
+        this.cameras.main.setZoom(2);
+        this.cameras.main.centerOn(400, 300);
     }
 
     crearAmbiente() {
+        // Escenario limpio, en la misma línea visual que el menú y la victoria.
+        // Decoración detrás de la jugabilidad: sin grieta ni perspectiva forzada.
         const fondo = this.add.graphics().setDepth(-10);
 
-        fondo.lineStyle(1, 0x29304c, 0.12);
-
+        // Cuadrícula plana, tenue y uniforme en toda la arena.
+        fondo.lineStyle(1, 0x29304C, 0.12);
         for (let x = 40; x < 800; x += 40) {
             fondo.lineBetween(x, 0, x, 600);
         }
-
         for (let y = 40; y < 600; y += 40) {
             fondo.lineBetween(0, y, 800, y);
         }
 
-        fondo.lineStyle(2, 0x7d56c8, 0.20);
-        fondo.strokeRoundedRect(8, 8, 784, 584, 8);
+        // Cuatro esquinas independientes: sin marco continuo ni solapes.
+        // Refuerzo corto y una línea secundaria tenue, como en los menús.
+        const esquinas = [
+            { x: 24, y: 24, sx: 1, sy: 1, color: 0x00E5FF },
+            { x: 776, y: 24, sx: -1, sy: 1, color: 0xFF4F91 },
+            { x: 24, y: 576, sx: 1, sy: -1, color: 0x00E5FF },
+            { x: 776, y: 576, sx: -1, sy: -1, color: 0xFF4F91 }
+        ];
+        for (const { x, y, sx, sy, color } of esquinas) {
+            fondo.lineStyle(6, color, 0.045);
+            fondo.lineBetween(x, y, x + sx * 92, y);
+            fondo.lineBetween(x, y, x, y + sy * 58);
+            fondo.lineStyle(2, color, 0.45);
+            fondo.lineBetween(x, y, x + sx * 92, y);
+            fondo.lineBetween(x, y, x, y + sy * 58);
+            fondo.lineStyle(3, color, 0.7);
+            fondo.lineBetween(x, y, x + sx * 24, y);
+            fondo.lineBetween(x, y, x, y + sy * 24);
+        }
 
-        fondo.lineStyle(6, 0xc86bff, 0.055);
-        fondo.lineBetween(400, 72, 400, 580);
-
-        fondo.lineStyle(2, 0xb7a1ff, 0.30);
-
-        for (let y = 78; y < 575; y += 32) {
-            fondo.lineBetween(400, y, 400, y + 14);
+        // Separación central clásica: ocupa toda la altura del campo.
+        fondo.lineStyle(5, 0x8FAEFF, 0.035);
+        fondo.lineBetween(400, 0, 400, 600);
+        fondo.lineStyle(2, 0x8FAEFF, 0.34);
+        for (let y = 0; y < 600; y += 30) {
+            fondo.lineBetween(400, y, 400, Math.min(y + 15, 600));
         }
 
         this.estrellas = this.add.graphics().setDepth(-9);
-
         this.puntosEstrellas = Array.from(
             { length: 32 },
             (_, i) => ({
@@ -393,7 +443,7 @@ export class GameScene extends Phaser.Scene {
             {
                 x: xDerecha,
                 y: elegirAltura(xDerecha),
-                color: 0xc86bff,
+                color: 0xff4f91,
                 propietario: 2,
                 grafico: this.add.graphics().setDepth(5)
             }
@@ -969,7 +1019,6 @@ export class GameScene extends Phaser.Scene {
         );
 
         // Título de pausa.
-        
         const titulo = this.add.text(
             400, 155, 'PAUSA', {
                 fontSize: '48px',
@@ -979,10 +1028,10 @@ export class GameScene extends Phaser.Scene {
             }
         ).setOrigin(0.5);
 
+        // Resplandor del título.
         titulo.setShadow(
             0, 0, '#8FAEFF', 15, true, true
         );
-
 
         // Botón CONTINUAR.
         const continuar = this.crearBoton(
