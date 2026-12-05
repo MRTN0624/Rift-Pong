@@ -1,114 +1,48 @@
-import Phaser from 'phaser';
+const aleatorio = (min,max) => min + Math.random()*(max-min);
+const enteroAleatorio = (min,max) => Math.floor(aleatorio(min,max+1));
 
-export class MenuScene extends Phaser.Scene {
-    constructor() {
-        super('MenuScene');
-    }
-
+export class MenuScene {
+    constructor(renderer, scenes) { this.renderer=renderer; this.scenes=scenes; }
     create() {
-        this.cameras.main.setBackgroundColor('#050611');
-
-        this.tiempoVisual = 0;
+        this.tiempoVisual=0;
+        this.modal=null;
         this.crearFondo();
-
-        // TÍTULO RIFT PONG
-        this.tituloRift = this.add.text(
-            400, 105, 'RIFT', {
-                fontFamily: 'Arial',
-                fontSize: '76px',
-                fontStyle: 'bold',
-                color: '#00E5FF',
-                stroke: '#005A75',
-                strokeThickness: 5
-            }
-        ).setResolution(2).setOrigin(0.5).setDepth(5);
-
-        this.tituloRift.setShadow(
-            0, 0, '#00E5FF', 22, true, true
-        );
-
-        this.tituloPong = this.add.text(
-            400, 180, 'P O N G', {
-                fontFamily: 'Arial',
-                fontSize: '52px',
-                fontStyle: 'bold',
-                color: '#FF4F91',
-                stroke: '#792044',
-                strokeThickness: 4
-            }
-        ).setResolution(2).setOrigin(0.5).setDepth(5);
-
-        this.tituloPong.setShadow(
-            0, 0, '#FF4F91', 20, true, true
-        );
-
-        // Contenedor de los submenús
-        this.contenedorMenu = this.add.container(0, 0)
-            .setDepth(10);
-
         this.mostrarMenuPrincipal();
-
-        this.cameras.main.setZoom(2);
-        this.cameras.main.centerOn(400, 300);
     }
-
-    // ==========================================
-    // FONDO FUTURISTA ANIMADO
-    // ==========================================
-
     crearFondo() {
-        this.graficoCuadricula = this.add.graphics()
-            .setDepth(-6);
+        this.graficoCuadricula = this.renderer.graphics();
 
-        this.graficoGrieta = this.add.graphics()
-            .setDepth(-5);
+        this.graficoGrieta = this.renderer.graphics();
 
-        this.graficoAnillos = this.add.graphics()
-            .setDepth(-4);
+        this.graficoAnillos = this.renderer.graphics();
 
-        this.graficoParticulas = this.add.graphics()
-            .setDepth(-3);
-
-        // Esquinas decorativas
-        const esquinas = this.add.graphics()
-            .setDepth(-2);
-
-        esquinas.lineStyle(2, 0x00E5FF, 0.45);
-        esquinas.lineBetween(25, 25, 150, 25);
-        esquinas.lineBetween(25, 25, 25, 80);
-
-        esquinas.lineStyle(2, 0xFF4F91, 0.45);
-        esquinas.lineBetween(650, 575, 775, 575);
-        esquinas.lineBetween(775, 520, 775, 575);
+        this.graficoParticulas = this.renderer.graphics();
 
         // Partículas flotantes
         this.particulasFondo = [];
 
         for (let i = 0; i < 50; i++) {
             this.particulasFondo.push({
-                x: Phaser.Math.Between(15, 785),
-                y: Phaser.Math.Between(15, 585),
+                x: enteroAleatorio(15, 785),
+                y: enteroAleatorio(15, 585),
                 fase: Math.random() * Math.PI * 2,
-                velocidadBrillo: Phaser.Math.FloatBetween(
+                velocidadBrillo: aleatorio(
                     0.4, 1.5
                 ),
-                velocidadX: Phaser.Math.FloatBetween(
+                velocidadX: aleatorio(
                     -5, 5
                 ),
-                velocidadY: Phaser.Math.FloatBetween(
+                velocidadY: aleatorio(
                     -9, -3
                 ),
-                radio: Phaser.Math.FloatBetween(
+                radio: aleatorio(
                     0.8, 1.8
                 ),
                 color: i % 2 ? 0x00E5FF : 0xFF4F91
             });
         }
 
-        this.dibujarCuadricula();
-        this.dibujarGrieta();
-        this.dibujarAnillos();
-        this.dibujarParticulas(0);
+
     }
 
     // ==========================================
@@ -362,6 +296,20 @@ export class MenuScene extends Phaser.Scene {
     // ACTUALIZACIÓN
     // ==========================================
 
+    dibujarEsquinas() {
+        // Esquinas decorativas
+        const esquinas = this.renderer.graphics();
+
+        esquinas.lineStyle(2, 0x00E5FF, 0.45);
+        esquinas.lineBetween(25, 25, 150, 25);
+        esquinas.lineBetween(25, 25, 25, 80);
+
+        esquinas.lineStyle(2, 0xFF4F91, 0.45);
+        esquinas.lineBetween(650, 575, 775, 575);
+        esquinas.lineBetween(775, 520, 775, 575);
+
+    }
+
     update(time, delta) {
         this.tiempoVisual += Math.min(delta, 50) / 1000;
 
@@ -369,166 +317,30 @@ export class MenuScene extends Phaser.Scene {
         this.dibujarGrieta();
         this.dibujarAnillos();
         this.dibujarParticulas(delta);
+        this.dibujarEsquinas();
     }
 
-    // ==========================================
-    // MENÚ PRINCIPAL
-    // ==========================================
 
     mostrarMenuPrincipal() {
-        this.contenedorMenu.removeAll(true);
-
-        const subtitulo = this.crearSubtitulo(
-            'SELECCIONA UN MODO DE JUEGO',
-            '#D9DFFB'
-        );
-
-        const local = this.crearBoton(
-            335, 'JUGAR LOCAL', '#66E8A5',
-            () => this.mostrarMenuLocal()
-        );
-
-        const online = this.crearBoton(
-            410, 'JUGAR ONLINE', '#C86BFF',
-            () => this.mostrarMenuOnline()
-        );
-
-        const salir = this.crearBoton(
-            485, 'SALIR', '#FFB454',
-            () => this.salirJuego()
-        );
-
-        this.contenedorMenu.add([
-            subtitulo, local, online, salir
-        ]);
+        this.subtitulo='SELECCIONA UN MODO DE JUEGO'; this.aviso=null;
+        this.botones=[this.crearBoton(335,'JUGAR LOCAL','#66E8A5',()=>this.mostrarMenuLocal()),this.crearBoton(410,'JUGAR ONLINE','#C86BFF',()=>this.mostrarMenuOnline()),this.crearBoton(485,'SALIR','#FFB454',()=>this.salirJuego())];
     }
-
-    // ==========================================
-    // MENÚ LOCAL
-    // ==========================================
-
-    
     mostrarMenuLocal() {
-        this.contenedorMenu.removeAll(true);
-
-        const subtitulo = this.crearSubtitulo(
-            'MODO LOCAL', '#D9DFFB'
-        );
-
-        const unJugador = this.crearBoton(
-            335, '1 JUGADOR', '#66E8A5',
-            () => this.iniciarPartidaLocal(1)
-        );
-
-        const dosJugadores = this.crearBoton(
-            410, '2 JUGADORES', '#66E8A5',
-            () => this.iniciarPartidaLocal(2)
-        );
-
-        const volver = this.crearBoton(
-            485, 'VOLVER', '#FFB454',
-            () => this.mostrarMenuPrincipal()
-        );
-
-        this.contenedorMenu.add([
-            subtitulo, unJugador, dosJugadores, volver
-        ]);
+        this.subtitulo='MODO LOCAL'; this.aviso=null;
+        this.botones=[this.crearBoton(335,'1 JUGADOR','#66E8A5',()=>this.iniciarPartidaLocal(1)),this.crearBoton(410,'2 JUGADORES','#66E8A5',()=>this.iniciarPartidaLocal(2)),this.crearBoton(485,'VOLVER','#FFB454',()=>this.mostrarMenuPrincipal())];
     }
-
-
-    // ==========================================
-    // MENÚ ONLINE
-    // ==========================================
-
     mostrarMenuOnline() {
-        this.contenedorMenu.removeAll(true);
-
-        const subtitulo = this.crearSubtitulo(
-            'MODO ONLINE', '#C86BFF'
-        );
-
-        const aviso = this.add.text(
-            400, 355,
-            'PRÓXIMAMENTE: PARTIDAS POR INTERNET',
-            {
-                fontFamily: 'Arial',
-                fontSize: '17px',
-                fontStyle: 'bold',
-                color: '#FFE066'
-            }
-        ).setResolution(2).setOrigin(0.5);
-
-        const volver = this.crearBoton(
-            465, 'VOLVER', '#FF4F91',
-            () => this.mostrarMenuPrincipal()
-        );
-
-        this.contenedorMenu.add([
-            subtitulo, aviso, volver
-        ]);
+        this.subtitulo='MODO ONLINE'; this.aviso='PRÓXIMAMENTE: PARTIDAS POR INTERNET';
+        this.botones=[this.crearBoton(465,'VOLVER','#FFB454',()=>this.mostrarMenuPrincipal())];
     }
-
-    mostrarMenuOnline() {
-        this.contenedorMenu.removeAll(true);
-
-        const subtitulo = this.crearSubtitulo(
-            'MODO ONLINE', '#D9DFFB'
-        );
-
-        const aviso = this.add.text(
-            400, 355,
-            'PRÓXIMAMENTE: PARTIDAS POR INTERNET',
-            {
-                fontFamily: 'Arial',
-                fontSize: '17px',
-                fontStyle: 'bold',
-                color: '#FFE066'
-            }
-        ).setResolution(2).setOrigin(0.5);
-
-        const volver = this.crearBoton(
-            465, 'VOLVER', '#FFB454',
-            () => this.mostrarMenuPrincipal()
-        );
-
-        this.contenedorMenu.add([
-            subtitulo, aviso, volver
-        ]);
-    }
-
-
-    // ==========================================
-    // INTERFAZ
-    // ==========================================
-
-    crearSubtitulo(texto, color) {
-        return this.add.text(400, 280, texto, {
-            fontFamily: 'Arial',
-            fontSize: '20px',
-            fontStyle: 'bold',
-            color
-        }).setResolution(2).setOrigin(0.5);
-    }
-
-    crearBoton(y, texto, color, accion) {
-        const contenedor = this.add.container(400, y);
-
-        const ancho = 310;
-        const alto = 58;
-        const colorNeon =
-            Phaser.Display.Color.HexStringToColor(color).color;
-
-        // Fondo oscuro del botón.
-        const fondo = this.add.rectangle(
-            0, 0, ancho, alto, 0x0D1225, 0.92
-        );
-
-        // Contorno completo y esquinas reforzadas.
-        const marco = this.add.graphics();
-
-        const dibujarMarco = (hover = false) => {
-            marco.clear();
-
+    crearBoton(y,texto,color,accion) { return {y,texto,color,accion}; }
+    contiene(b,p) { return p && Math.abs(p.x-400)<=155 && Math.abs(p.y-b.y)<=29; }
+    dibujarBoton(b,hover) {
+        const {y,texto,color}=b, ancho=310, alto=58, colorNeon=color;
+        const c=this.renderer.ctx, marco=this.renderer.graphics();
+        c.save(); c.translate(400,y); if(hover)c.scale(1.035,1.035);
+        marco.fillStyle(hover?0x17223D:0x0D1225,hover?1:0.92);
+        marco.fillRect(-ancho/2,-alto/2,ancho,alto);
             const izquierda = -ancho / 2;
             const derecha = ancho / 2;
             const arriba = -alto / 2;
@@ -611,94 +423,32 @@ export class MenuScene extends Phaser.Scene {
                 derecha, abajo,
                 derecha, abajo - alturaEsquina
             );
-        };
 
-        dibujarMarco();
-
-        // Texto.
-        const etiqueta = this.add.text(0, 0, texto, {
-            fontFamily: 'Arial',
-            fontSize: '22px',
-            fontStyle: 'bold',
-            color: '#FFFFFF'
-        }).setResolution(2).setOrigin(0.5);
-
-        // Orden de dibujo:
-        // fondo -> marco completo -> texto.
-        contenedor.add([
-            fondo,
-            marco,
-            etiqueta
-        ]);
-
-        fondo.setInteractive({
-            useHandCursor: true
-        });
-
-        // Ratón encima.
-        fondo.on('pointerover', () => {
-            fondo.setFillStyle(0x17223D, 1);
-
-            dibujarMarco(true);
-
-            etiqueta.setColor(color);
-
-            contenedor.setScale(1.035);
-        });
-
-        // Ratón fuera.
-        fondo.on('pointerout', () => {
-            fondo.setFillStyle(0x0D1225, 0.92);
-
-            dibujarMarco(false);
-
-            etiqueta.setColor('#FFFFFF');
-
-            contenedor.setScale(1);
-        });
-
-        // Acción del botón.
-        fondo.on('pointerdown', accion);
-
-        return contenedor;
+        this.renderer.text(0,0,texto,{size:22,color:hover?color:'#FFFFFF'});
+        c.restore();
     }
-
-    // ==========================================
-    // INICIAR PARTIDA
-    // ==========================================
-
+    frame(time,delta,pointer) {
+        const r=this.renderer;
+        r.begin(); this.update(time,delta);
+        r.text(400,105,'RIFT',{size:76,color:'#00E5FF',stroke:'#005A75',thickness:5,glow:22});
+        r.text(400,180,'P O N G',{size:52,color:'#FF4F91',stroke:'#792044',thickness:4,glow:20});
+        r.text(400,280,this.subtitulo,{size:20,color:'#D9DFFB'});
+        if(this.aviso)r.text(400,355,this.aviso,{size:17,color:'#FFE066'});
+        let hover=false;
+        for(const b of this.botones) { const active=!this.modal && this.contiene(b,pointer); hover ||= !!active; this.dibujarBoton(b,active); }
+        if(this.modal) {
+            const g=r.graphics(); g.fillStyle(0x111122); g.fillRect(75,210,650,180);
+            r.text(400,300,this.modal,{size:23});
+            hover=!!pointer && pointer.x>=75 && pointer.x<=725 && pointer.y>=210 && pointer.y<=390;
+        }
+        r.canvas.style.cursor=hover?'pointer':'default';
+    }
+    press(p) {
+        if(this.modal) { if(p.x>=75 && p.x<=725 && p.y>=210 && p.y<=390)this.modal=null; return; }
+        this.botones.find(b=>this.contiene(b,p))?.accion();
+    }
     iniciarPartidaLocal(numeroJugadores) {
-        this.scene.start('GameScene', {
-            modoJuego: 'local',
-            numeroJugadores
-        });
+        if(!this.scenes.start('GameScene',{modoJuego:'local',numeroJugadores})) this.modal='Partida local pendiente de migración.';
     }
-
-    // ==========================================
-    // SALIR
-    // ==========================================
-
-    salirJuego() {
-        window.close();
-
-        const fondo = this.add.rectangle(
-            400, 300, 650, 180, 0x111122
-        ).setDepth(100).setInteractive();
-
-        const mensaje = this.add.text(
-            400, 300,
-            'Puedes cerrar esta pestaña para salir.',
-            {
-                fontFamily: 'Arial',
-                fontSize: '23px',
-                fontStyle: 'bold',
-                color: '#FFFFFF'
-            }
-        ).setResolution(2).setOrigin(0.5).setDepth(101);
-
-        fondo.on('pointerdown', () => {
-            fondo.destroy();
-            mensaje.destroy();
-        });
-    }
+    salirJuego() { window.close(); this.modal='Puedes cerrar esta pestaña para salir.'; }
 }

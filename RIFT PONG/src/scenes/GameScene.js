@@ -1,13 +1,13 @@
-import Phaser from 'phaser';
+import { CanvasScene } from '../rendering/CanvasScene.js';
+const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
+const between = (min,max) => min+Math.floor(Math.random()*(max-min+1));
 import modeloV4 from './RiftPongAI_v4_3.json';
 
-export class GameScene extends Phaser.Scene {
-    constructor() {
-        super('GameScene');
-    }
+export class GameScene extends CanvasScene {
+    constructor(renderer, scenes, input) { super(renderer, scenes, input); }
 
     preload() {
-        // Los elementos visuales se dibujan con Phaser.
+        // Los elementos visuales se dibujan mediante Canvas 2D.
     }
 
     init(data) {
@@ -15,8 +15,9 @@ export class GameScene extends Phaser.Scene {
         this.modoJuego = data.modoJuego ?? 'local';
     }
 
-    create() {
-        this.cameras.main.setBackgroundColor('#050611');
+    create(data = {}) {
+        this.init(data);
+        this.pauseHeld = false;
 
         this.partidaTerminada = false;
         this.enPausa = false;
@@ -61,27 +62,6 @@ export class GameScene extends Phaser.Scene {
         this.lucesPalas = this.add.graphics().setDepth(6);
         this.brilloPala1 = 0;
         this.brilloPala2 = 0;
-
-        this.teclas = this.input.keyboard.addKeys('W,S');
-        this.flechas = this.input.keyboard.createCursorKeys();
-
-
-        // Evita que el menú contextual interrumpa los controles de la partida.
-        this.input.mouse.disableContextMenu();
-
-        // Si el navegador pierde el foco, las teclas pueden quedarse marcadas
-        // como pulsadas porque su evento keyup no llega a Phaser.
-        const limpiarTeclas = () => {
-            this.input.keyboard?.resetKeys();
-        };
-        this.game.events.on(Phaser.Core.Events.BLUR, limpiarTeclas);
-        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-            this.game.events.off(Phaser.Core.Events.BLUR, limpiarTeclas);
-        });
-
-        this.teclaEsc = this.input.keyboard.addKey(
-            Phaser.Input.Keyboard.KeyCodes.ESC
-        );
 
         this.pelota = this.add.circle(
             400, 300, 10, 0xffe066
@@ -172,8 +152,7 @@ export class GameScene extends Phaser.Scene {
         this.botonPausa.setDepth(60);
 
         this.crearMenuPausa();
-        this.cameras.main.setZoom(2);
-        this.cameras.main.centerOn(400, 300);
+
     }
 
     crearAmbiente() {
@@ -410,11 +389,11 @@ export class GameScene extends Phaser.Scene {
 
         const elegirAltura = (x) => {
             for (let intento = 0; intento < 30; intento++) {
-                const y = Phaser.Math.Between(
+                const y = between(
                     yMinima, yMaxima
                 );
 
-                const distancia = Phaser.Math.Distance.Between(
+                const distancia = ((x,y,a,b)=>Math.hypot(x-a,y-b))(
                     x, y, this.pelota.x, this.pelota.y
                 );
 
@@ -776,7 +755,7 @@ export class GameScene extends Phaser.Scene {
         const alto = fuente === 18 ? 44 : 58;
 
         const colorNeon =
-            Phaser.Display.Color.HexStringToColor(color).color;
+            parseInt(color.slice(1),16);
 
         // Fondo oscuro del botón.
         const fondo = this.add.rectangle(
@@ -1048,7 +1027,7 @@ export class GameScene extends Phaser.Scene {
             'REINICIAR',
             '#C86BFF',
             '#C86BFF',
-            () => this.scene.restart({
+            () => this.scenes.start('GameScene', {
                 modoJuego: this.modoJuego,
                 numeroJugadores: this.numeroJugadores
             })
@@ -1060,7 +1039,7 @@ export class GameScene extends Phaser.Scene {
             'VOLVER AL MENÚ',
             '#FFB454',
             '#FFB454',
-            () => this.scene.start('MenuScene'),
+            () => this.scenes.start('MenuScene'),
             290,
             23
         );
@@ -1182,7 +1161,7 @@ export class GameScene extends Phaser.Scene {
         }
 
         const distancia = viene
-            ? Phaser.Math.Clamp(
+            ? clamp(
                 Math.floor(
                     (740 - this.pelota.x) / 100
                 ),
@@ -1191,7 +1170,7 @@ export class GameScene extends Phaser.Scene {
             )
             : 7;
 
-        const zona = Phaser.Math.Clamp(
+        const zona = clamp(
             Math.round(
                 (objetivo - this.pala2.y) / 15
             ),
@@ -1264,7 +1243,7 @@ export class GameScene extends Phaser.Scene {
         const movimiento =
             this.velocidadIA * (deltaLimitado / 1000);
 
-        this.pala2.y = Phaser.Math.Clamp(
+        this.pala2.y = clamp(
             this.pala2.y + this.accionActualIA * movimiento,
             50,
             550
@@ -1389,7 +1368,7 @@ export class GameScene extends Phaser.Scene {
                 if (superficie === 'frontal') {
                     // Misma regla de ángulo que el Pong original.
                     const centroImpacto = pala.inicio + pala.vy * transcurrido;
-                    const impacto = Phaser.Math.Clamp(
+                    const impacto = clamp(
                         (y - centroImpacto) / (pala.objeto.height / 2), -1, 1
                     );
                     const angulo = impacto * Math.PI / 3;
@@ -1453,15 +1432,15 @@ export class GameScene extends Phaser.Scene {
             y += vy * restante;
         }
         this.pelota.x = x;
-        this.pelota.y = Phaser.Math.Clamp(y, radio, 600 - radio);
+        this.pelota.y = clamp(y, radio, 600 - radio);
         this.velocidadX = vx;
         this.velocidadY = vy;
     }
 
     update(time, delta) {
-        if (Phaser.Input.Keyboard.JustDown(this.teclaEsc)) {
-            this.alternarPausa();
-        }
+        const pause = this.input.isDown('Escape') || (this.numeroJugadores === 2 && this.modoJuego === 'local' && this.input.isDown('Enter'));
+        if (pause && !this.pauseHeld) this.alternarPausa();
+        this.pauseHeld = pause;
 
         if (this.enPausa || this.partidaTerminada) {
             return;
@@ -1473,15 +1452,15 @@ export class GameScene extends Phaser.Scene {
         const yAnteriorPala2 = this.pala2.y;
 
         // Jugador 1: W/S.
-        if (this.teclas.W.isDown) {
+        if (this.input.isDown('KeyW')) {
             this.pala.y -= movimiento;
         }
 
-        if (this.teclas.S.isDown) {
+        if (this.input.isDown('KeyS')) {
             this.pala.y += movimiento;
         }
 
-        this.pala.y = Phaser.Math.Clamp(
+        this.pala.y = clamp(
             this.pala.y, 50, 550
         );
 
@@ -1489,15 +1468,15 @@ export class GameScene extends Phaser.Scene {
         if (this.numeroJugadores === 1) {
             this.actualizarIA(delta);
         } else {
-            if (this.flechas.up.isDown) {
+            if (this.input.isDown('ArrowUp')) {
                 this.pala2.y -= movimiento;
             }
 
-            if (this.flechas.down.isDown) {
+            if (this.input.isDown('ArrowDown')) {
                 this.pala2.y += movimiento;
             }
 
-            this.pala2.y = Phaser.Math.Clamp(
+            this.pala2.y = clamp(
                 this.pala2.y, 50, 550
             );
         }
@@ -1587,7 +1566,7 @@ export class GameScene extends Phaser.Scene {
     finalizarPartida(ganador) {
         this.partidaTerminada = true;
 
-        this.scene.start('VictoryScene', {
+        this.scenes.start('VictoryScene', {
             ganador,
             modoJuego: this.modoJuego,
             numeroJugadores: this.numeroJugadores

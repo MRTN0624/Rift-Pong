@@ -41,8 +41,5 @@ module.exports = {
     hot: true
   },
 
-  // Phaser supera el límite de tamaño recomendado; ocultamos ese aviso
-  performance: { hints: false },
-
   mode: 'development'
 };

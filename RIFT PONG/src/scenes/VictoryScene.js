@@ -1,8 +1,11 @@
-import Phaser from 'phaser';
+import { CanvasScene } from '../rendering/CanvasScene.js';
+const between = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+const floatBetween = (min, max) => min + Math.random() * (max - min);
+const hexColor = color => Number.parseInt(color.slice(1), 16);
 
-export class VictoryScene extends Phaser.Scene {
-    constructor() {
-        super('VictoryScene');
+export class VictoryScene extends CanvasScene {
+    constructor(renderer, scenes, input) {
+        super(renderer, scenes, input);
     }
 
     init(data) {
@@ -11,8 +14,8 @@ export class VictoryScene extends Phaser.Scene {
         this.numeroJugadores = data.numeroJugadores ?? 2;
     }
 
-    create() {
-        this.cameras.main.setBackgroundColor('#050611');
+    create(data = {}) {
+        this.init(data);
 
         this.tiempoVisual = 0;
 
@@ -22,9 +25,7 @@ export class VictoryScene extends Phaser.Scene {
             : '#FF4F91';
 
         this.colorGanadorHex =
-            Phaser.Display.Color.HexStringToColor(
-                this.colorGanador
-            ).color;
+            hexColor(this.colorGanador);
 
         // Ambientación futurista discreta.
         this.crearFondo();
@@ -41,7 +42,7 @@ export class VictoryScene extends Phaser.Scene {
             'VOLVER A JUGAR',
             '#66E8A5',
             () => {
-                this.scene.start('GameScene', {
+                this.scenes.start('GameScene', {
                     modoJuego: this.modoJuego,
                     numeroJugadores: this.numeroJugadores
                 });
@@ -52,10 +53,8 @@ export class VictoryScene extends Phaser.Scene {
             400, 525,
             'VOLVER AL MENÚ',
             '#FFB454',
-            () => this.scene.start('MenuScene')
+            () => this.scenes.start('MenuScene')
         );
-        this.cameras.main.setZoom(2);
-        this.cameras.main.centerOn(400, 300);
     }
 
     // ==========================================
@@ -75,22 +74,22 @@ export class VictoryScene extends Phaser.Scene {
 
         for (let i = 0; i < 35; i++) {
             this.particulasFondo.push({
-                x: Phaser.Math.Between(15, 785),
-                y: Phaser.Math.Between(15, 585),
+                x: between(15, 785),
+                y: between(15, 585),
 
                 fase: Math.random() * Math.PI * 2,
 
                 velocidadBrillo:
-                    Phaser.Math.FloatBetween(0.4, 1.3),
+                    floatBetween(0.4, 1.3),
 
                 velocidadX:
-                    Phaser.Math.FloatBetween(-4, 4),
+                    floatBetween(-4, 4),
 
                 velocidadY:
-                    Phaser.Math.FloatBetween(-7, -2),
+                    floatBetween(-7, -2),
 
                 radio:
-                    Phaser.Math.FloatBetween(0.7, 1.6),
+                    floatBetween(0.7, 1.6),
 
                 color: i % 2 === 0
                     ? 0x00E5FF
@@ -209,7 +208,7 @@ export class VictoryScene extends Phaser.Scene {
                 color: '#B6A6C5',
                 letterSpacing: 3
             }
-        ).setResolution(2).setOrigin(0.5).setDepth(5);
+        ).setDepth(5);
 
         // Pequeña línea decorativa.
         const linea = this.add.graphics().setDepth(5);
@@ -337,7 +336,7 @@ export class VictoryScene extends Phaser.Scene {
                 fontFamily: 'Arial',
                 fontSize: '43px'
             }
-        ).setResolution(2).setOrigin(0.5).setDepth(5);
+        ).setDepth(5);
 
         trofeo.setShadow(
             0, 0,
@@ -356,7 +355,7 @@ export class VictoryScene extends Phaser.Scene {
                 color: '#B6A6C5',
                 letterSpacing: 3
             }
-        ).setResolution(2).setOrigin(0.5).setDepth(5);
+        ).setDepth(5);
 
         // Nombre del ganador.
         const ganador = this.add.text(
@@ -368,7 +367,7 @@ export class VictoryScene extends Phaser.Scene {
                 fontStyle: 'bold',
                 color: this.colorGanador
             }
-        ).setResolution(2).setOrigin(0.5).setDepth(5);
+        ).setDepth(5);
 
         ganador.setShadow(
             0, 0,
@@ -385,7 +384,7 @@ export class VictoryScene extends Phaser.Scene {
                 fontSize: '16px',
                 color: '#B6A6C5'
             }
-        ).setResolution(2).setOrigin(0.5).setDepth(5);
+        ).setDepth(5);
     }
 
     // ==========================================
@@ -400,7 +399,7 @@ export class VictoryScene extends Phaser.Scene {
         const alto = 58;
 
         const colorNeon =
-            Phaser.Display.Color.HexStringToColor(color).color;
+            hexColor(color);
 
         // Fondo oscuro.
         const fondo = this.add.rectangle(
@@ -512,7 +511,7 @@ export class VictoryScene extends Phaser.Scene {
                 fontStyle: 'bold',
                 color: '#FFFFFF'
             }
-        ).setResolution(2).setOrigin(0.5);
+        );
 
         contenedor.add([
             fondo,

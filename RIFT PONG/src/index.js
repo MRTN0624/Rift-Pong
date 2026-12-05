@@ -1,39 +1,25 @@
-import Phaser from 'phaser';
-
+import { Renderer } from './rendering/Renderer.js';
+import { SceneManager } from './core/SceneManager.js';
+import { InputManager } from './input/InputManager.js';
 import { MenuScene } from './scenes/MenuScene.js';
-import { GameScene } from './scenes/GameScene.js';
+
 import { VictoryScene } from './scenes/VictoryScene.js';
+import { GameScene } from './scenes/GameScene.js';
 
-// Evita que el clic derecho abra el menú contextual en cualquier zona de la web.
-document.addEventListener('contextmenu', (event) => {
-    event.preventDefault();
-});
-
-const config = {
-    type: Phaser.AUTO,
-    // Coordenadas logicas del juego: las escenas no cambian.
-    width: 1600,
-    height: 1200,
-
-    scale: {
-        mode: Phaser.Scale.FIT,
-        autoCenter: Phaser.Scale.CENTER_BOTH
-    },
-
-    render: {
-        antialias: true,
-        pixelArt: false,
-        roundPixels: false
-    },
-
-    physics: {
-        default: 'arcade',
-        arcade: {
-            gravity: { y: 0 }
-        }
-    },
-
-    scene: [MenuScene, GameScene, VictoryScene]
-};
-
-const game = new Phaser.Game(config);
+const canvas=document.getElementById('rift-pong');
+const renderer=new Renderer(canvas);
+const scenes=new SceneManager(renderer);
+const input=new InputManager(canvas,p=>scenes.press(p));
+document.addEventListener('contextmenu',event=>event.preventDefault());
+scenes.register('MenuScene',()=>new MenuScene(renderer,scenes));
+scenes.register('GameScene',()=>new GameScene(renderer,scenes,input));
+scenes.register('VictoryScene',()=>new VictoryScene(renderer,scenes,input));
+scenes.start('MenuScene');
+let previous=null;
+function frame(time) {
+    const delta=previous===null?0:Math.min(time-previous,50);
+    previous=time;
+    scenes.update(time,delta,input.pointer);
+    requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
