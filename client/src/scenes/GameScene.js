@@ -382,6 +382,7 @@ export class GameScene extends CanvasScene {
         );
     }
     crearPortales() {
+        this.scenes.sound.play('portalOpen');
         const xIzquierda = 250;
         const xDerecha = 550;
         const yMinima = 105;
@@ -637,7 +638,8 @@ export class GameScene extends CanvasScene {
         }
     }
 
-    eliminarPortales() {
+    eliminarPortales(teleport = false) {
+        this.scenes.sound.play(teleport ? 'teleport' : 'portalClose');
         this.portales.forEach(portal => {
             portal.grafico.destroy();
         });
@@ -729,7 +731,7 @@ export class GameScene extends CanvasScene {
             this.pelota.y = salida.y;
             this.historialPelota = [];
 
-            this.eliminarPortales();
+            this.eliminarPortales(true);
             return;
         }
 
@@ -900,7 +902,7 @@ export class GameScene extends CanvasScene {
         });
 
         // Acción del botón.
-        fondo.on('pointerdown', accion);
+        fondo.on('pointerdown', () => { this.scenes.sound.play('click'); accion(); });
 
         return contenedor;
     }
@@ -917,7 +919,7 @@ export class GameScene extends CanvasScene {
 
         // Dimensiones del panel.
         const ancho = 430;
-        const alto = 420;
+        const alto = 470;
         const colorNeon = 0x8FAEFF;
 
         // Fondo oscuro, coherente con los botones.
@@ -999,7 +1001,7 @@ export class GameScene extends CanvasScene {
 
         // Título de pausa.
         const titulo = this.add.text(
-            400, 155, 'PAUSA', {
+            400, 125, 'PAUSA', {
                 fontSize: '48px',
                 fontFamily: 'Arial',
                 color: '#8FAEFF',
@@ -1014,7 +1016,7 @@ export class GameScene extends CanvasScene {
 
         // Botón CONTINUAR.
         const continuar = this.crearBoton(
-            400, 250,
+            400, 205,
             'CONTINUAR',
             '#66E8A5',
             '#66E8A5',
@@ -1023,7 +1025,7 @@ export class GameScene extends CanvasScene {
 
         // Botón REINICIAR.
         const reiniciar = this.crearBoton(
-            400, 335,
+            400, 285,
             'REINICIAR',
             '#C86BFF',
             '#C86BFF',
@@ -1033,9 +1035,15 @@ export class GameScene extends CanvasScene {
             })
         );
 
+        // Configuración temporal: la partida permanece pausada.
+        const configuracion = this.crearBoton(
+            400, 365, 'CONFIGURACIÓN', '#00E5FF', '#00E5FF',
+            () => this.scenes.openTemporary('SettingsScene')
+        );
+
         // Botón VOLVER AL MENÚ.
         const volver = this.crearBoton(
-            400, 420,
+            400, 445,
             'VOLVER AL MENÚ',
             '#FFB454',
             '#FFB454',
@@ -1052,6 +1060,7 @@ export class GameScene extends CanvasScene {
             titulo,
             continuar,
             reiniciar,
+            configuracion,
             volver
         ]);
 
@@ -1065,6 +1074,7 @@ export class GameScene extends CanvasScene {
         }
 
         this.enPausa = !this.enPausa;
+        this.scenes.sound.play(this.enPausa ? 'pause' : 'resume');
         this.menuPausa.setVisible(this.enPausa);
 
         this.menuPausa.iterate(elemento => {
@@ -1360,9 +1370,11 @@ export class GameScene extends CanvasScene {
             transcurrido += choque.t;
 
             if (choque.tipo === 'pared') {
+                this.scenes.sound.play('wall');
                 vy = -vy;
                 y += choque.ny * separacion;
             } else {
+                this.scenes.sound.play('paddle');
                 const { pala, nx, ny, superficie } = choque;
                 const rapidez = Math.min(Math.hypot(vx, vy) * 1.01, 380);
                 if (superficie === 'frontal') {
@@ -1437,6 +1449,12 @@ export class GameScene extends CanvasScene {
         this.velocidadY = vy;
     }
 
+    onReturn() {
+        // Consumir las teclas mantenidas al cerrar configuración.
+        this.pauseHeld = this.input.isDown('Escape') ||
+            (this.numeroJugadores === 2 && this.modoJuego === 'local' && this.input.isDown('Enter'));
+    }
+
     update(time, delta) {
         const pause = this.input.isDown('Escape') || (this.numeroJugadores === 2 && this.modoJuego === 'local' && this.input.isDown('Enter'));
         if (pause && !this.pauseHeld) this.alternarPausa();
@@ -1497,6 +1515,7 @@ export class GameScene extends CanvasScene {
                 });
             }
             this.puntos1++;
+            if (this.puntos1 < 10) this.scenes.sound.play('point');
             this.brilloPuntos1 = 1;
 
             this.crearParticulas(
@@ -1522,6 +1541,7 @@ export class GameScene extends CanvasScene {
                 });
             }
             this.puntos2++;
+            if (this.puntos2 < 10) this.scenes.sound.play('point');
             this.brilloPuntos2 = 1;
 
             this.crearParticulas(
@@ -1564,6 +1584,7 @@ export class GameScene extends CanvasScene {
     }
 
     finalizarPartida(ganador) {
+        this.scenes.sound.play('victory');
         this.partidaTerminada = true;
 
         this.scenes.start('VictoryScene', {

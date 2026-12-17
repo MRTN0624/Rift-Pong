@@ -4,7 +4,7 @@ const CopyWebpackPlugin = require('copy-webpack-plugin');
 
 module.exports = {
   // Punto de entrada de la aplicación
-  entry: './src/index.js',
+  entry: './client/src/index.js',
 
   // Dónde se guarda el bundle generado
   output: {
@@ -21,12 +21,12 @@ module.exports = {
   // Genera el HTML a partir de la plantilla e inyecta el bundle
   plugins: [
     new HtmlWebpackPlugin({
-      template: './public/index.html',
+      template: './client/public/index.html',
       filename: 'index.html'
     }),
     // Copia los recursos (audio, imágenes...) a dist/assets
     new CopyWebpackPlugin({
-      patterns: [{ from: 'public/assets', to: 'assets', noErrorOnMissing: true }]
+      patterns: [{ from: 'client/public/assets', to: 'assets', noErrorOnMissing: true }]
     })
   ],
 
@@ -37,6 +37,7 @@ module.exports = {
     },
     compress: true,
     port: 3000,
+    host: '0.0.0.0',
     open: true, // Abre el navegador automáticamente
     hot: true
   },

@@ -322,15 +322,15 @@ export class MenuScene {
 
 
     mostrarMenuPrincipal() {
-        this.subtitulo='SELECCIONA UN MODO DE JUEGO'; this.aviso=null;
-        this.botones=[this.crearBoton(335,'JUGAR LOCAL','#66E8A5',()=>this.mostrarMenuLocal()),this.crearBoton(410,'JUGAR ONLINE','#C86BFF',()=>this.mostrarMenuOnline()),this.crearBoton(485,'SALIR','#FFB454',()=>this.salirJuego())];
+        this.subtitulo='SELECCIONA UN MODO DE JUEGO'; this.aviso=null; this.ySubtitulo=235;
+        this.botones=[this.crearBoton(290,'JUGAR LOCAL','#66E8A5',()=>this.mostrarMenuLocal()),this.crearBoton(365,'JUGAR ONLINE','#C86BFF',()=>this.mostrarMenuOnline()),this.crearBoton(440,'CONFIGURACIÓN','#00E5FF',()=>this.scenes.openTemporary('SettingsScene')),this.crearBoton(515,'SALIR','#FFB454',()=>this.salirJuego())];
     }
     mostrarMenuLocal() {
-        this.subtitulo='MODO LOCAL'; this.aviso=null;
+        this.ySubtitulo=280; this.subtitulo='MODO LOCAL'; this.aviso=null;
         this.botones=[this.crearBoton(335,'1 JUGADOR','#66E8A5',()=>this.iniciarPartidaLocal(1)),this.crearBoton(410,'2 JUGADORES','#66E8A5',()=>this.iniciarPartidaLocal(2)),this.crearBoton(485,'VOLVER','#FFB454',()=>this.mostrarMenuPrincipal())];
     }
     mostrarMenuOnline() {
-        this.subtitulo='MODO ONLINE'; this.aviso='PRÓXIMAMENTE: PARTIDAS POR INTERNET';
+        this.ySubtitulo=280; this.subtitulo='MODO ONLINE'; this.aviso='PRÓXIMAMENTE: PARTIDAS POR INTERNET';
         this.botones=[this.crearBoton(465,'VOLVER','#FFB454',()=>this.mostrarMenuPrincipal())];
     }
     crearBoton(y,texto,color,accion) { return {y,texto,color,accion}; }
@@ -432,7 +432,7 @@ export class MenuScene {
         r.begin(); this.update(time,delta);
         r.text(400,105,'RIFT',{size:76,color:'#00E5FF',stroke:'#005A75',thickness:5,glow:22});
         r.text(400,180,'P O N G',{size:52,color:'#FF4F91',stroke:'#792044',thickness:4,glow:20});
-        r.text(400,280,this.subtitulo,{size:20,color:'#D9DFFB'});
+        r.text(400,this.ySubtitulo,this.subtitulo,{size:20,color:'#D9DFFB'});
         if(this.aviso)r.text(400,355,this.aviso,{size:17,color:'#FFE066'});
         let hover=false;
         for(const b of this.botones) { const active=!this.modal && this.contiene(b,pointer); hover ||= !!active; this.dibujarBoton(b,active); }
@@ -445,7 +445,8 @@ export class MenuScene {
     }
     press(p) {
         if(this.modal) { if(p.x>=75 && p.x<=725 && p.y>=210 && p.y<=390)this.modal=null; return; }
-        this.botones.find(b=>this.contiene(b,p))?.accion();
+        const boton = this.botones.find(b=>this.contiene(b,p));
+        if (boton) { this.scenes.sound.play('click'); boton.accion(); }
     }
     iniciarPartidaLocal(numeroJugadores) {
         if(!this.scenes.start('GameScene',{modoJuego:'local',numeroJugadores})) this.modal='Partida local pendiente de migración.';

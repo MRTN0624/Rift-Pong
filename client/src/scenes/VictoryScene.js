@@ -543,7 +543,7 @@ export class VictoryScene extends CanvasScene {
             contenedor.setScale(1);
         });
 
-        fondo.on('pointerdown', accion);
+        fondo.on('pointerdown', () => { this.scenes.sound.play('click'); accion(); });
 
         return contenedor;
     }
