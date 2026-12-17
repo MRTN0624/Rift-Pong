@@ -20,5 +20,15 @@
   },
   "dependencies": {
     "ws": "^8.18.0"
-  }
+  },
+  "main": "webpack.config.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MRTN0624/RIFT-PONG.git"
+  },
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/MRTN0624/RIFT-PONG/issues"
+  },
+  "homepage": "https://github.com/MRTN0624/RIFT-PONG#readme"
 }

@@ -13,6 +13,17 @@ module.exports = {
     clean: true // Limpia la carpeta 'dist' antes de cada build
   },
 
+  // El cliente utiliza módulos ES; el servidor conserva CommonJS
+  module: {
+    rules: [
+      {
+        test: /\.js$/,
+        include: path.resolve(__dirname, 'client/src'),
+        type: 'javascript/esm'
+      }
+    ]
+  },
+
   // Caché persistente
   cache: {
     type: 'filesystem'
