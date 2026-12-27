@@ -36,6 +36,13 @@ function createRoomsRouter(roomService) {
         res.status(200).json(roomService.join(req.params.code));
     });
 
+    router.delete('/:code/session', validateEmptyBody, (req, res) => {
+        // La credencial viaja en Authorization, no en el código público ni la URL.
+        const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.get('authorization') || '')?.[1];
+        if (!token) throw new RoomError(401, 'INVALID_SESSION', 'La sesión ya no es válida.');
+        res.status(200).json(roomService.leave(req.params.code, token));
+    });
+
     return router;
 }
 

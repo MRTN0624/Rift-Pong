@@ -46,6 +46,18 @@ module.exports = {
     static: {
       directory: path.join(__dirname, 'dist')
     },
+    // La API REST comparte el origen del frontend durante el desarrollo.
+    proxy: [
+      {
+        context: ['/api'],
+        target: 'http://127.0.0.1:3001'
+      },
+      {
+        context: ['/rift-ws'],
+        target: 'http://127.0.0.1:3001',
+        ws: true
+      }
+    ],
     compress: true,
     port: 3000,
     host: '0.0.0.0',

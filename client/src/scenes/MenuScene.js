@@ -330,8 +330,7 @@ export class MenuScene {
         this.botones=[this.crearBoton(335,'1 JUGADOR','#66E8A5',()=>this.iniciarPartidaLocal(1)),this.crearBoton(410,'2 JUGADORES','#66E8A5',()=>this.iniciarPartidaLocal(2)),this.crearBoton(485,'VOLVER','#FFB454',()=>this.mostrarMenuPrincipal())];
     }
     mostrarMenuOnline() {
-        this.ySubtitulo=280; this.subtitulo='MODO ONLINE'; this.aviso='PRÓXIMAMENTE: PARTIDAS POR INTERNET';
-        this.botones=[this.crearBoton(465,'VOLVER','#FFB454',()=>this.mostrarMenuPrincipal())];
+        this.scenes.start('OnlineScene');
     }
     crearBoton(y,texto,color,accion) { return {y,texto,color,accion}; }
     contiene(b,p) { return p && Math.abs(p.x-400)<=155 && Math.abs(p.y-b.y)<=29; }

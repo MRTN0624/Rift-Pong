@@ -10,6 +10,8 @@ export class VictoryScene extends CanvasScene {
 
     init(data) {
         this.ganador = data.ganador;
+        this.puntuaciones = Array.isArray(data.puntuaciones) && data.puntuaciones.length === 2
+            ? data.puntuaciones.slice() : null;
         this.modoJuego = data.modoJuego ?? 'local';
         this.numeroJugadores = data.numeroJugadores ?? 2;
     }
@@ -330,7 +332,7 @@ export class VictoryScene extends CanvasScene {
 
         // Símbolo de victoria.
         const trofeo = this.add.text(
-            cx, 176,
+            cx, 169,
             '🏆',
             {
                 fontFamily: 'Arial',
@@ -346,7 +348,7 @@ export class VictoryScene extends CanvasScene {
 
         // Etiqueta de resultado.
         this.add.text(
-            cx, 228,
+            cx, 214,
             'VICTORIA',
             {
                 fontFamily: 'Arial',
@@ -359,8 +361,8 @@ export class VictoryScene extends CanvasScene {
 
         // Nombre del ganador.
         const ganador = this.add.text(
-            cx, 285,
-            this.ganador.toUpperCase(),
+            cx, 260,
+            this.numeroJugadores === 1 && this.ganador === 'Jugador 2' ? 'IA' : this.ganador.toUpperCase(),
             {
                 fontFamily: 'Arial',
                 fontSize: '43px',
@@ -375,16 +377,21 @@ export class VictoryScene extends CanvasScene {
             9, true, true
         );
 
-        // Descripción secundaria.
-        this.add.text(
-            cx, 340,
-            'Ganador de la partida',
-            {
-                fontFamily: 'Arial',
-                fontSize: '16px',
-                color: '#B6A6C5'
-            }
-        ).setDepth(5);
+        // Marcador final en el orden fijo de las palas.
+        if (this.puntuaciones) {
+            const texto = (x, y, value, size, tint) => this.add.text(x, y, value, {
+                fontFamily: 'Arial', fontSize: size + 'px', fontStyle: 'bold', color: tint
+            }).setResolution(2).setOrigin(0.5).setDepth(5);
+            texto(cx - 65, 318, String(this.puntuaciones[0]), 34, '#00E5FF');
+            texto(cx, 318, '–', 24, '#B6A6C5');
+            texto(cx + 65, 318, String(this.puntuaciones[1]), 34, '#FF4F91');
+            texto(cx - 65, 352, this.numeroJugadores === 1 ? 'JUGADOR' : 'JUGADOR 1', 14, '#00E5FF');
+            texto(cx + 65, 352, this.numeroJugadores === 1 ? 'IA' : 'JUGADOR 2', 14, '#FF4F91');
+        } else {
+            this.add.text(cx, 340, 'Ganador de la partida', {
+                fontFamily: 'Arial', fontSize: '16px', color: '#B6A6C5'
+            }).setDepth(5);
+        }
     }
 
     // ==========================================

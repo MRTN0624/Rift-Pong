@@ -7,7 +7,7 @@
     "dev": "webpack serve --mode development",
     "watch": "webpack --watch",
     "server": "node server/server.js",
-    "test": "node --test server/tests/rooms.test.js"
+    "test": "node --test server/tests/rooms.test.js server/tests/lobby.test.js server/tests/match.test.js client/tests/room-api.test.mjs client/tests/lobby.test.mjs client/tests/scenes.test.mjs"
   },
   "keywords": [],
   "author": "",

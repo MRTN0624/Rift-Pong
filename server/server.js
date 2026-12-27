@@ -1,7 +1,6 @@
 const express = require('express');
 const { createServer } = require('node:http');
-const { randomUUID } = require('node:crypto');
-const { WebSocketServer, WebSocket } = require('ws');
+const { createLobbySockets } = require('./services/LobbySocketService.js');
 const healthRoutes = require('./routes/health.routes.js');
 const { createRoomsRouter } = require('./routes/rooms.routes.js');
 const { RoomService, RoomError } = require('./services/RoomService.js');
@@ -66,37 +65,10 @@ function createRiftServer({ roomService = new RoomService() } = {}) {
 
     // HTTP y WebSocket comparten el mismo servidor y puerto.
     const server = createServer(app);
-    const wss = new WebSocketServer({ server, maxPayload: 4096 });
+    const { wss, matchService } = createLobbySockets(server, roomService);
 
-    // Conservamos los mensajes JSON de la fase 7.1.
-    wss.on('connection', socket => {
-        const id = randomUUID();
-
-        const send = (type, payload = {}) => {
-            if (socket.readyState === WebSocket.OPEN) {
-                socket.send(JSON.stringify({ type, payload }));
-            }
-        };
-
-        socket.on('error', error => console.error(id, error.message));
-        socket.on('close', () => console.log('Desconectado:', id));
-
-        socket.on('message', (raw, binary) => {
-            try {
-                if (binary) throw new Error('Solo se admite JSON');
-                const message = JSON.parse(raw.toString());
-                if (message?.type !== 'ping') throw new Error('Tipo no admitido');
-                send('pong');
-            } catch {
-                send('error', { message: 'Mensaje inválido o no admitido' });
-            }
-        });
-
-        console.log('Conectado:', id);
-        send('welcome', { id });
-    });
-
-    return { app, server, wss, roomService };
+    // El servicio se expone solo internamente para las pruebas de integración.
+    return { app, server, wss, roomService, matchService };
 }
 
 if (require.main === module) {

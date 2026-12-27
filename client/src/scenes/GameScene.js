@@ -1,6 +1,7 @@
 import { CanvasScene } from '../rendering/CanvasScene.js';
+import { advanceBall } from '../../../shared/PongPhysics.cjs';
 const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
-const between = (min,max) => min+Math.floor(Math.random()*(max-min+1));
+import { createPortalState, advancePortals } from '../../../shared/PortalPhysics.cjs';
 import modeloV4 from './RiftPongAI_v4_3.json';
 
 export class GameScene extends CanvasScene {
@@ -137,7 +138,7 @@ export class GameScene extends CanvasScene {
         this.ultimoJugador = null;
 
         this.portales = [];
-        this.tiempoHastaPortales = 10000;
+        this.portalState = createPortalState();
         this.tiempoVidaPortales = 0;
         this.animacionPortales = 0;
 
@@ -289,10 +290,13 @@ export class GameScene extends CanvasScene {
             );
         }
 
-        this.historialPelota.unshift({
-            x: this.pelota.x,
-            y: this.pelota.y
-        });
+        // Una reconstrucción estática (delta 0) no consume la estela.
+        if (delta > 0 || this.historialPelota.length === 0) {
+            this.historialPelota.unshift({
+                x: this.pelota.x,
+                y: this.pelota.y
+            });
+        }
 
         if (this.historialPelota.length > 11) {
             this.historialPelota.pop();
@@ -343,8 +347,10 @@ export class GameScene extends CanvasScene {
 
             p.x += p.vx * dt;
             p.y += p.vy * dt;
-            p.vx *= 0.97;
-            p.vy *= 0.97;
+            if (delta > 0) {
+                p.vx *= 0.97;
+                p.vy *= 0.97;
+            }
 
             this.efectos.fillStyle(
                 p.color, Math.min(1, p.vida / p.total)
@@ -382,56 +388,15 @@ export class GameScene extends CanvasScene {
         );
     }
     crearPortales() {
+        // La posición y vida de los portales proceden del módulo compartido.
         this.scenes.sound.play('portalOpen');
-        const xIzquierda = 250;
-        const xDerecha = 550;
-        const yMinima = 105;
-        const yMaxima = 495;
-
-        const elegirAltura = (x) => {
-            for (let intento = 0; intento < 30; intento++) {
-                const y = between(
-                    yMinima, yMaxima
-                );
-
-                const distancia = ((x,y,a,b)=>Math.hypot(x-a,y-b))(
-                    x, y, this.pelota.x, this.pelota.y
-                );
-
-                const delante =
-                    Math.sign(x - this.pelota.x) ===
-                    Math.sign(this.velocidadX);
-
-                if (distancia >= (delante ? 135 : 85)) {
-                    return y;
-                }
-            }
-
-            return this.pelota.y < 300
-                ? yMaxima
-                : yMinima;
-        };
-
-        this.portales = [
-            {
-                x: xIzquierda,
-                y: elegirAltura(xIzquierda),
-                color: 0x00e5ff,
-                propietario: 1,
-                grafico: this.add.graphics().setDepth(5)
-            },
-            {
-                x: xDerecha,
-                y: elegirAltura(xDerecha),
-                color: 0xff4f91,
-                propietario: 2,
-                grafico: this.add.graphics().setDepth(5)
-            }
-        ];
-
-        this.tiempoVidaPortales = 8000;
-        this.animacionPortales = 0;
-        this.dibujarPortales();
+        this.portales = this.portalState.portales.map(portal => ({
+            x: portal.x,
+            y: portal.y,
+            propietario: portal.owner,
+            color: portal.owner === 1 ? 0x00e5ff : 0xff4f91,
+            grafico: this.add.graphics().setDepth(5)
+        }));
     }
 
     dibujarPortales() {
@@ -640,106 +605,32 @@ export class GameScene extends CanvasScene {
 
     eliminarPortales(teleport = false) {
         this.scenes.sound.play(teleport ? 'teleport' : 'portalClose');
-        this.portales.forEach(portal => {
-            portal.grafico.destroy();
-        });
-
+        this.portales.forEach(portal => portal.grafico.destroy());
         this.portales = [];
-        this.tiempoVidaPortales = 0;
-        this.tiempoHastaPortales = 10000;
-    }
-
-    pelotaDentroDePortal(portal) {
-        const dx = this.pelota.x - portal.x;
-        const dy = this.pelota.y - portal.y;
-
-        const radioX = 29;
-        const radioY = 49;
-
-        return (
-            (dx * dx) / (radioX * radioX) +
-            (dy * dy) / (radioY * radioY)
-        ) <= 1;
-    }
-
-    puedeActivarPortal(portal) {
-        if (this.ultimoJugador !== portal.propietario) {
-            return false;
-        }
-
-        if (portal.propietario === 1) {
-            return this.velocidadX > 0;
-        }
-
-        if (portal.propietario === 2) {
-            return this.velocidadX < 0;
-        }
-
-        return false;
     }
 
     actualizarPortales(delta) {
         this.actualizarDestellos(delta);
-
-        if (this.portales.length === 0) {
-            this.tiempoHastaPortales -= delta;
-
-            if (this.tiempoHastaPortales <= 0) {
-                this.crearPortales();
-            }
-
-            return;
-        }
-
-        this.animacionPortales += delta / 1000;
+        advancePortals(this.portalState, this.pelota, this.velocidadX, this.ultimoJugador,
+            delta, Math.random, event => {
+                if (event.type === 'portalOpen') {
+                    this.crearPortales();
+                } else if (event.type === 'portalClose') {
+                    this.eliminarPortales();
+                } else if (event.type === 'teleport') {
+                    for (const portal of [event.entry, event.exit]) {
+                        const color = portal.owner === 1 ? 0x00e5ff : 0xff4f91;
+                        this.crearDestello(portal.x, portal.y, color);
+                        this.crearParticulas(portal.x, portal.y, color, 18);
+                    }
+                    this.historialPelota = [];
+                    this.eliminarPortales(true);
+                }
+            });
+        // La IA sigue consultando los mismos tiempos y objetos visuales.
+        this.tiempoVidaPortales = this.portalState.portalLife;
+        this.animacionPortales = this.portalState.portalAge / 1000;
         this.dibujarPortales();
-
-        for (let i = 0; i < this.portales.length; i++) {
-            const entrada = this.portales[i];
-
-            if (!this.puedeActivarPortal(entrada)) {
-                continue;
-            }
-
-            if (!this.pelotaDentroDePortal(entrada)) {
-                continue;
-            }
-
-            const salida = this.portales[1 - i];
-
-            this.crearDestello(
-                entrada.x, entrada.y, entrada.color
-            );
-
-            this.crearDestello(
-                salida.x, salida.y, salida.color
-            );
-
-            this.crearParticulas(
-                entrada.x, entrada.y, entrada.color, 18
-            );
-
-            this.crearParticulas(
-                salida.x, salida.y, salida.color, 18
-            );
-
-            const direccion = Math.sign(this.velocidadX);
-
-            this.pelota.x =
-                salida.x + direccion * 48;
-
-            this.pelota.y = salida.y;
-            this.historialPelota = [];
-
-            this.eliminarPortales(true);
-            return;
-        }
-
-        this.tiempoVidaPortales -= delta;
-
-        if (this.tiempoVidaPortales <= 0) {
-            this.eliminarPortales();
-        }
     }
 
     crearBoton(
@@ -1261,192 +1152,30 @@ export class GameScene extends CanvasScene {
     }
 
     actualizarFisicasPelota(dt, yAnteriorPala1, yAnteriorPala2) {
-        // Barrido continuo círculo-rectángulo, incluidas caras superior e inferior.
-        // Las palas se interpolan durante el fotograma para detectar golpes al moverse.
-        const radio = this.pelota.radius ?? 10;
-        const epsilon = 1e-8;
-        const separacion = 0.001;
-        const palas = [
-            { objeto: this.pala, inicio: yAnteriorPala1, vy: (this.pala.y - yAnteriorPala1) / dt, jugador: 1 },
-            { objeto: this.pala2, inicio: yAnteriorPala2, vy: (this.pala2.y - yAnteriorPala2) / dt, jugador: 2 }
-        ];
-        let restante = dt;
-        let transcurrido = 0;
-        let x = this.pelota.x;
-        let y = this.pelota.y;
-        let vx = this.velocidadX;
-        let vy = this.velocidadY;
-
-        for (let iteracion = 0; iteracion < 10 && restante > epsilon; iteracion++) {
-            let choque = null;
-            const registrar = (t, tipo, datos = {}) => {
-                if (t < -epsilon || t > restante + epsilon) return;
-                const instante = Math.max(0, t);
-                if (!choque || instante < choque.t - epsilon) {
-                    choque = { t: instante, tipo, ...datos };
-                }
-            };
-
-            if (vy < -epsilon) registrar((radio - y) / vy, 'pared', { ny: 1 });
-            if (vy > epsilon) registrar((600 - radio - y) / vy, 'pared', { ny: -1 });
-
-            for (const pala of palas) {
-                const centroY = pala.inicio + pala.vy * transcurrido;
-                const izquierda = pala.objeto.x - pala.objeto.width / 2;
-                const derecha = pala.objeto.x + pala.objeto.width / 2;
-                const arriba = centroY - pala.objeto.height / 2;
-                const abajo = centroY + pala.objeto.height / 2;
-                const rvx = vx;
-                const rvy = vy - pala.vy;
-                const candidato = (t, nx, ny, superficie) => {
-                    if (rvx * nx + rvy * ny >= -epsilon) return;
-                    registrar(t, 'pala', { pala, nx, ny, superficie });
-                };
-
-                // Caras verticales: el centro de la pelota queda a un radio.
-                if (rvx > epsilon) {
-                    const t = (izquierda - radio - x) / rvx;
-                    const altura = y + rvy * t;
-                    if (t >= -epsilon && altura >= arriba - epsilon && altura <= abajo + epsilon)
-                        candidato(t, -1, 0, 'frontal');
-                } else if (rvx < -epsilon) {
-                    const t = (derecha + radio - x) / rvx;
-                    const altura = y + rvy * t;
-                    if (t >= -epsilon && altura >= arriba - epsilon && altura <= abajo + epsilon)
-                        candidato(t, 1, 0, 'frontal');
-                }
-
-                // Superficies horizontales: pelota o pala pueden provocar el contacto.
-                if (rvy > epsilon) {
-                    const t = (arriba - radio - y) / rvy;
-                    const posicionX = x + rvx * t;
-                    if (t >= -epsilon && posicionX >= izquierda - epsilon && posicionX <= derecha + epsilon)
-                        candidato(t, 0, -1, 'superior');
-                } else if (rvy < -epsilon) {
-                    const t = (abajo + radio - y) / rvy;
-                    const posicionX = x + rvx * t;
-                    if (t >= -epsilon && posicionX >= izquierda - epsilon && posicionX <= derecha + epsilon)
-                        candidato(t, 0, 1, 'inferior');
-                }
-
-                // Esquinas: distancia exacta del centro al vértice = radio.
-                const a = rvx * rvx + rvy * rvy;
-                if (a > epsilon) {
-                    for (const esquinaX of [izquierda, derecha]) {
-                        for (const esquinaY of [arriba, abajo]) {
-                            const dx = x - esquinaX;
-                            const dy = y - esquinaY;
-                            const b = 2 * (dx * rvx + dy * rvy);
-                            const c = dx * dx + dy * dy - radio * radio;
-                            const discriminante = b * b - 4 * a * c;
-                            if (discriminante < 0) continue;
-                            const t = (-b - Math.sqrt(discriminante)) / (2 * a);
-                            if (t < -epsilon || t > restante + epsilon) continue;
-                            const px = x + rvx * t;
-                            const py = y + rvy * t;
-                            // Solo el cuadrante exterior correspondiente a la esquina.
-                            if (esquinaX === izquierda && px > izquierda + epsilon) continue;
-                            if (esquinaX === derecha && px < derecha - epsilon) continue;
-                            if (esquinaY === arriba && py > arriba + epsilon) continue;
-                            if (esquinaY === abajo && py < abajo - epsilon) continue;
-                            const nx = (px - esquinaX) / radio;
-                            const ny = (py - esquinaY) / radio;
-                            candidato(t, nx, ny, 'esquina');
-                        }
-                    }
-                }
-            }
-
-            if (!choque) {
-                x += vx * restante;
-                y += vy * restante;
-                restante = 0;
-                break;
-            }
-
-            x += vx * choque.t;
-            y += vy * choque.t;
-            restante -= choque.t;
-            transcurrido += choque.t;
-
-            if (choque.tipo === 'pared') {
+        advanceBall(this, dt, yAnteriorPala1, yAnteriorPala2, event => {
+            if (event.type === 'wall') {
                 this.scenes.sound.play('wall');
-                vy = -vy;
-                y += choque.ny * separacion;
-            } else {
-                this.scenes.sound.play('paddle');
-                const { pala, nx, ny, superficie } = choque;
-                const rapidez = Math.min(Math.hypot(vx, vy) * 1.01, 380);
-                if (superficie === 'frontal') {
-                    // Misma regla de ángulo que el Pong original.
-                    const centroImpacto = pala.inicio + pala.vy * transcurrido;
-                    const impacto = clamp(
-                        (y - centroImpacto) / (pala.objeto.height / 2), -1, 1
-                    );
-                    const angulo = impacto * Math.PI / 3;
-                    vx = nx * rapidez * Math.cos(angulo);
-                    vy = rapidez * Math.sin(angulo);
-                } else {
-                    // Rebote respecto a la superficie móvil (normal de contacto).
-                    const relativoY = vy - pala.vy;
-                    const producto = vx * nx + relativoY * ny;
-                    let nuevoVX = vx - 2 * producto * nx;
-                    let nuevoVY = relativoY - 2 * producto * ny + pala.vy;
-                    const modulo = Math.hypot(nuevoVX, nuevoVY);
-                    if (modulo > epsilon) {
-                        const factor = Math.min(modulo * 1.01, 380) / modulo;
-                        nuevoVX *= factor;
-                        nuevoVY *= factor;
-                    }
-                    // En Pong, también los impactos superior/inferior deben
-                    // devolver la pelota hacia el campo rival, nunca atrás.
-                    // Conservamos el sentido vertical del rebote y su rapidez.
-                    const direccionRival = pala.jugador === 1 ? 1 : -1;
-                    const rapidezSalida = Math.hypot(nuevoVX, nuevoVY);
-                    if (rapidezSalida > epsilon) {
-                        // Evita una trayectoria casi vertical que deje la pelota
-                        // rebotando indefinidamente junto a la misma pala.
-                        const componenteX = Math.max(Math.abs(nuevoVX), rapidezSalida * 0.35);
-                        const componenteY = Math.sqrt(Math.max(0,
-                            rapidezSalida * rapidezSalida - componenteX * componenteX));
-                        nuevoVX = direccionRival * componenteX;
-                        nuevoVY = Math.sign(nuevoVY || ny) * componenteY;
-                    }
-                    vx = nuevoVX;
-                    vy = nuevoVY;
-                }
-                x += nx * separacion;
-                y += ny * separacion;
-                this.ultimoJugador = pala.jugador;
-                if (pala.jugador === 1) {
-                    this.brilloPala1 = 1;
-                    this.golpesJugadorEnPunto++;
-                } else {
-                    this.brilloPala2 = 1;
-                    if (this.debugIA && this.numeroJugadores === 1) {
-                        this.debugEstadisticasIA.golpes++;
-                        console.info('[IA] GOLPE', {
-                            superficie,
-                            alturaPelota: +y.toFixed(1),
-                            palaIA: +this.pala2.y.toFixed(1),
-                            estadisticas: { ...this.debugEstadisticasIA }
-                        });
-                    }
-                }
-                this.crearParticulas(x, y,
-                    pala.jugador === 1 ? 0x00e5ff : 0xff4f91, 10);
+                return;
             }
-        }
-
-        // Si se alcanza el límite de iteraciones, no perder el tiempo restante.
-        if (restante > epsilon) {
-            x += vx * restante;
-            y += vy * restante;
-        }
-        this.pelota.x = x;
-        this.pelota.y = clamp(y, radio, 600 - radio);
-        this.velocidadX = vx;
-        this.velocidadY = vy;
+            this.scenes.sound.play('paddle');
+            if (event.slot === 1) {
+                this.brilloPala1 = 1;
+                this.golpesJugadorEnPunto++;
+            } else {
+                this.brilloPala2 = 1;
+                if (this.debugIA && this.numeroJugadores === 1) {
+                    this.debugEstadisticasIA.golpes++;
+                    console.info('[IA] GOLPE', {
+                        superficie: event.surface,
+                        alturaPelota: +event.y.toFixed(1),
+                        palaIA: +this.pala2.y.toFixed(1),
+                        estadisticas: { ...this.debugEstadisticasIA }
+                    });
+                }
+            }
+            this.crearParticulas(event.x, event.y,
+                event.slot === 1 ? 0x00e5ff : 0xff4f91, 10);
+        });
     }
 
     onReturn() {
@@ -1589,6 +1318,7 @@ export class GameScene extends CanvasScene {
 
         this.scenes.start('VictoryScene', {
             ganador,
+            puntuaciones: [this.puntos1, this.puntos2],
             modoJuego: this.modoJuego,
             numeroJugadores: this.numeroJugadores
         });

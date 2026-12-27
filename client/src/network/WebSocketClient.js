@@ -1,16 +1,20 @@
 export class WebSocketClient extends EventTarget {
-    constructor(url = `ws://${window.location.hostname}:3001`) {
+    constructor(url = new URL('/rift-ws', window.location.href).href.replace(/^http/, 'ws')) {
         super();
         this.url = url;
         this.socket = null;
     }
+    get isOpen() { return this.socket?.readyState === WebSocket.OPEN; }
     connect() {
         if (this.socket && this.socket.readyState < WebSocket.CLOSING) return;
         const socket = new WebSocket(this.url);
         this.socket = socket;
         for (const type of ['open', 'close', 'error']) {
-            socket.addEventListener(type, () => {
-                if (this.socket === socket) this.dispatchEvent(new Event(type));
+            socket.addEventListener(type, event => {
+                if (this.socket === socket) {
+                    if (type === 'close') this.dispatchEvent(new CustomEvent(type, { detail: { code: event.code, reason: event.reason } }));
+                    else this.dispatchEvent(new Event(type));
+                }
             });
         }
         socket.addEventListener('message', event => {
@@ -29,9 +33,11 @@ export class WebSocketClient extends EventTarget {
         });
     }
     send(type, payload = {}) {
-        if (this.socket?.readyState !== WebSocket.OPEN) return false;
-        this.socket.send(JSON.stringify({ type, payload }));
-        return true;
+        if (!this.isOpen) return false;
+        try {
+            this.socket.send(JSON.stringify({ type, payload }));
+            return true;
+        } catch { return false; }
     }
     ping() { return this.send('ping'); }
     disconnect() { this.socket?.close(); }
