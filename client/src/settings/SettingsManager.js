@@ -2,8 +2,9 @@ const KEY = 'rift-pong.settings.v1';
 const normalize = (value, fallback = 50) => Number.isFinite(value)
     ? Math.max(0, Math.min(100, Math.round(value))) : fallback;
 
-export class SettingsManager {
+export class SettingsManager extends EventTarget {
     constructor(sound) {
+        super();
         this.sound = sound;
         let saved = {};
         try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
@@ -12,6 +13,7 @@ export class SettingsManager {
         this.volume = saved.enabled === false ? 0 : volume;
         if (volume > 0) this.lastVolume = volume;
         this.enabled = this.volume > 0;
+        this.chatEnabled = saved.chatEnabled !== false;
         this.apply();
     }
 
@@ -22,8 +24,16 @@ export class SettingsManager {
 
     save() {
         try { localStorage.setItem(KEY, JSON.stringify({
-            enabled: this.enabled, volume: this.volume, lastVolume: this.lastVolume
+            enabled: this.enabled, volume: this.volume, lastVolume: this.lastVolume,
+            chatEnabled: this.chatEnabled
         })); } catch {}
+    }
+
+    setChatEnabled(value) {
+        if (typeof value !== 'boolean' || value === this.chatEnabled) return;
+        this.chatEnabled = value;
+        this.save();
+        this.dispatchEvent(new Event('chatvisibilitychange'));
     }
 
     setEnabled(value) {

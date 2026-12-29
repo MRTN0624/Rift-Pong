@@ -1,4 +1,4 @@
-const css = color => typeof color === 'number' ? '#' + color.toString(16).padStart(6, '0') : color;
+import { mapColor } from '../accessibility/Preferences.mjs';
 
 // Primitivas de dibujo inmediatas sobre Canvas 2D.
 export class Renderer {
@@ -11,28 +11,29 @@ export class Renderer {
         const c = this.ctx;
         c.setTransform(this.canvas.width / 800, 0, 0, this.canvas.height / 600, 0, 0);
         c.globalAlpha = 1;
-        c.fillStyle = color;
+        c.fillStyle = mapColor(color,this.accessibility);
         c.fillRect(0, 0, 800, 600);
     }
-    graphics() { return new Graphics(this.ctx); }
-    text(x, y, value, {size=20, color='#FFFFFF', stroke, thickness=0, glow=0, shadowColor=color, weight="bold", letterSpacing=0} = {}) {
+    graphics() { return new Graphics(this.ctx,this.accessibility); }
+    text(x, y, value, {size=20, color='#FFFFFF', stroke, thickness=0, glow=0, shadowColor=color, weight="bold", letterSpacing=0, maxWidth} = {}) {
         const c = this.ctx;
         c.save();
-        c.font = `${weight} ${size}px Arial`;
+        const factor=(this.accessibility?.values.size||100)/100;
+        c.font = `${weight} ${size*factor}px Arial`;
         c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillStyle = color;
+        c.fillStyle = this.accessibility?.values.contrast && ['#B6A6C5','#D9DFFB','#AABBDD','#C4D1EE'].includes(String(color).toUpperCase()) ? '#FFFFFF' : mapColor(color,this.accessibility);
         if ('letterSpacing' in c) c.letterSpacing = `${letterSpacing}px`;
-        if (glow) { c.shadowColor = shadowColor; c.shadowBlur = glow * 2; }
-        if (stroke && thickness) { c.strokeStyle = stroke; c.lineWidth = thickness; c.lineJoin = 'round'; c.strokeText(value,x,y); }
-        c.fillText(value,x,y);
+        if (glow) { c.shadowColor = mapColor(shadowColor,this.accessibility); c.shadowBlur = glow * 2; }
+        if (stroke && thickness) { c.strokeStyle = mapColor(stroke,this.accessibility); c.lineWidth = thickness; c.lineJoin = 'round'; if(maxWidth&&factor>1)c.strokeText(value,x,y,maxWidth);else c.strokeText(value,x,y); }
+        if(maxWidth&&factor>1)c.fillText(value,x,y,maxWidth);else c.fillText(value,x,y);
         c.restore();
     }
 }
 class Graphics {
-    constructor(ctx) { this.c=ctx; this.lineStyle(1,0xffffff,1); this.fillStyle(0xffffff,1); }
+    constructor(ctx,prefs) { this.c=ctx;this.prefs=prefs; this.lineStyle(1,0xffffff,1); this.fillStyle(0xffffff,1); }
     clear() {} // El fotograma completo se limpia en Renderer.begin().
-    lineStyle(width,color,alpha=1) { this.line=[width,css(color),alpha]; }
-    fillStyle(color,alpha=1) { this.fill=[css(color),alpha]; }
+    lineStyle(width,color,alpha=1) { this.line=[width,mapColor(color,this.prefs),alpha]; }
+    fillStyle(color,alpha=1) { this.fill=[mapColor(color,this.prefs),alpha]; }
     beginPath() { this.c.beginPath(); }
     moveTo(x,y) { this.c.moveTo(x,y); }
     lineTo(x,y) { this.c.lineTo(x,y); }

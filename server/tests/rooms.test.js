@@ -121,7 +121,7 @@ test('Rechaza JSON mal formado, campos inesperados y tipos no admitidos', async 
     });
     assert.equal(malformed.status, 400);
     assert.equal(malformed.body.error.code, 'INVALID_REQUEST');
-    assert.equal((await post('/api/rooms', { name: 'No admitido todavía' })).status, 400);
+    assert.equal((await post('/api/rooms', { unexpected: 'No admitido' })).status, 400);
     assert.equal((await post('/api/rooms', [])).status, 400);
     const text = await request('/api/rooms', {
         method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: 'texto'
@@ -150,7 +150,7 @@ test('RoomService elimina salas caducadas y libera capacidad', () => {
 });
 
 test('WebSocket conserva welcome, ping/pong y el rechazo de mensajes inválidos', { timeout: 5000 }, async () => {
-    const url = baseURL.replace('http:', 'ws:');
+    const url = baseURL.replace('http:', 'ws:') + '/rift-ws';
     const a = new WebSocket(url);
     const b = new WebSocket(url);
     try {
@@ -177,4 +177,26 @@ test('WebSocket conserva welcome, ping/pong y el rechazo de mensajes inválidos'
         b.close();
         await Promise.all([closedA, closedB]);
     }
+});
+
+test('Alias online opcionales: validados, visibles por sala y sin credenciales públicas', async () => {
+    for (const name of ['', ' ', null, 42, '<script>', 'x'.repeat(17), 'A\nB', '...']) {
+        const bad = await post('/api/rooms', { name });
+        assert.equal(bad.status, 400);
+        assert.equal(bad.body.error.code, 'INVALID_NAME');
+    }
+    const host = (await post('/api/rooms', { name: '  Martín  ' })).body;
+    assert.equal(host.room.slots[0].name, 'Martín');
+    const path = '/api/rooms/' + host.room.code + '/join';
+    const invalid = await post(path, { name: 'A\tB' });
+    assert.equal(invalid.status, 400);
+    const guest = (await post(path, { name: 'Luci_2' })).body;
+    const room = (await request('/api/rooms/' + host.room.code)).body.room;
+    assert.deepEqual(room.slots.map(p => p.name), ['Martín', 'Luci_2']);
+    assert(!JSON.stringify(room).includes(host.player.token));
+    assert(!JSON.stringify(room).includes(guest.player.id));
+    const anonymous = (await post('/api/rooms')).body;
+    assert.equal(anonymous.room.slots[0].name, 'Jugador 1');
+    const anonymousGuest = (await post('/api/rooms/' + anonymous.room.code + '/join')).body;
+    assert.equal(anonymousGuest.room.slots[1].name, 'Jugador 2');
 });

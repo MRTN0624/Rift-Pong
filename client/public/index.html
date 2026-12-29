@@ -7,13 +7,194 @@
     <style>
         html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
         body { display: grid; place-items: center; }
-        canvas { display: block; width: min(100vw, calc(100vh * 4 / 3)); height: auto; }
-        @supports (height: 100dvh) {
-            canvas { width: min(100vw, calc(100dvh * 4 / 3)); }
+        #rift-layout {
+            --viewport-height: 100vh;
+            --arena-width: min(100vw, calc(var(--viewport-height) * 4 / 3));
+            width: 100vw;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) var(--arena-width) minmax(0, 1fr);
         }
+        @supports (height: 100dvh) { #rift-layout { --viewport-height: 100dvh; } }
+        /* Se aprovecha la banda derecha sin desplazar el centro de la arena.
+           Solo si faltan márgenes se reduce el ancho visible, simétricamente. */
+        #rift-layout[data-chat="open"] {
+            --arena-width: max(0px, min(calc(100vw - 336px), calc(var(--viewport-height) * 4 / 3)));
+        }
+        canvas { display: block; grid-column: 2; grid-row: 1; width: 100%; height: auto; aspect-ratio: 4 / 3; min-width: 0; }
+        canvas:focus { outline: none; }
+        /* El fondo de los menús no es un destino de navegación. La arena
+           conserva el indicador de foco cuando se accede con teclado. */
+        canvas[tabindex="0"]:focus-visible:not(.rift-pointer-focus) { outline: 2px solid #FFE066; outline-offset: -3px; }
+        .rift-ui-overlay[hidden], .rift-ui-overlay [hidden] { display: none !important; }
+        .rift-canvas-control { appearance: none; box-sizing: border-box; background: transparent; color: transparent; border: 0; padding: 0; margin: 0; border-radius: 0; }
+        .rift-canvas-range::-webkit-slider-thumb { appearance: none; background: transparent; }
+        .rift-canvas-range::-moz-range-thumb { background: transparent; border: 0; }
+        .rift-canvas-range::-moz-range-track { background: transparent; }
+        .rift-ui-overlay :focus-visible { outline: 3px solid #FFE066; outline-offset: 4px; }
+        .rift-entry-field {
+            box-sizing: border-box; border-radius: 0; border: 2px solid #8FAEFF;
+            background: #0D1225; color: #FFFFFF; font: bold calc(17px * var(--rift-text-scale)) Arial;
+            text-align: center; pointer-events: auto; padding: 0 10px;
+        }
+        .rift-entry-field::placeholder { color: #B7C7E9; opacity: 1; }
+        .rift-entry-field[aria-invalid="true"] { border-color: #FFE066 !important; }
+        [data-high-contrast="true"] .rift-entry-field { background: #000; color: white; }
+        [data-high-contrast="true"] .rift-entry-field::placeholder { color: #FFFFFF; }
+        #rift-chat { position: relative; grid-column: 3; grid-row: 1; width: min(340px, calc(100% - 16px)); justify-self: center; min-width: 0; min-height: 0; container-type: inline-size; font: 14px Arial, sans-serif; color: #D9DFFB; }
+        #rift-chat[hidden], #rift-chat [hidden] { display: none !important; }
+        .chat-shell {
+            position: absolute; inset: 0; box-sizing: border-box;
+            background: linear-gradient(160deg, #12162B, #080A16 75%);
+            border: 1px solid #8FAEFF; box-shadow: inset 0 0 16px #8faeff12, 0 0 12px #8faeff1a;
+            display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+        }
+        .chat-header {
+            flex: none; display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 12px 10px 14px; border-bottom: 1px solid #8faeff40;
+        }
+        .chat-title { margin: 0; font-size: 15px; letter-spacing: 2px; color: #E5EDFF; }
+        .chat-send {
+            font: bold 13px Arial,sans-serif; color: #FFF; background: #0B1020;
+            border: 1px solid #8FAEFF; cursor: pointer; min-width: 30px; min-height: 30px;
+        }
+        #rift-chat :focus-visible { outline: 2px solid #FFE066; outline-offset: 2px; }
+        .chat-content { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+        .chat-log { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; overscroll-behavior: contain; scrollbar-color: #687CA8 #0B1020; }
+        .chat-empty { color: #AABBDD; line-height: 1.5; margin: 0; }
+        .chat-message { padding: 9px 10px; margin: 0 0 9px; background: #141A30; border-left: 2px solid var(--player-color); }
+        .chat-message[data-slot="1"] { --player-color: #00E5FF; }
+        .chat-message[data-slot="2"] { --player-color: #FF4F91; }
+        .chat-meta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; font-size: 12px; margin-bottom: 5px; }
+        .chat-author { font-weight: bold; color: var(--player-color); overflow-wrap: anywhere; min-width: 0; }
+        .chat-time { color: #AABBDD; font-size: 11px; }
+        .chat-text { margin: 0; color: #F2F4FF; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
+        .chat-form { padding: 10px 12px 12px; border-top: 1px solid #8faeff40; flex: none; display: flex; flex-direction: column; gap: 6px; }
+        .chat-form label { font-size: 12px; color: #C4D1EE; }
+        .chat-input-row { display: flex; min-width: 0; gap: 6px; }
+        .chat-input { flex: 1; min-width: 0; box-sizing: border-box; padding: 9px 8px; background: #080B18; border: 1px solid #6983B6; color: white; font: 14px Arial,sans-serif; }
+        .chat-input::placeholder { color: #A1ACCA; }
+        .chat-send { border-color: #66E8A5; min-height: 36px; padding: 0 8px; }
+        .chat-send:not(:disabled):hover { color: #66E8A5; box-shadow: 0 0 9px #66e8a555; }
+        #rift-chat :disabled { opacity: .58; cursor: not-allowed; }
+        .chat-feedback { font-size: 12px; min-height: 15px; color: #C4D1EE; overflow-wrap: anywhere; margin: 0; }
+        .chat-feedback[data-error="true"] { color: #FFE066; }
+        .chat-hint { font-size: 11px; color: #AABBDD; margin: 0; line-height: 1.35; }
+        @container (max-width: 220px) {
+            .chat-input-row { flex-direction: column; }
+            .chat-input, .chat-send { width: 100%; }
+            .chat-form, .chat-log { padding: 8px; }
+        }
+        /* Ventanas de escritorio muy estrechas: no se superpone el chat ni
+           se roba una banda izquierda inutilizable. */
+        @media (max-width: 900px) {
+            #rift-layout[data-chat="open"] {
+                grid-template-columns: minmax(0, 1fr) 168px;
+                align-items: center;
+            }
+            #rift-layout[data-chat="open"] canvas {
+                grid-column: 1;
+                width: min(100%, calc(var(--viewport-height) * 4 / 3));
+                justify-self: center;
+            }
+            #rift-layout[data-chat="open"] #rift-chat { grid-column: 2; align-self: stretch; }
+        }
+        @media (max-height: 450px) {
+            .chat-hint { display: none; }
+            .chat-header, .chat-form { padding: 6px; }
+        }
+        .chat-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+        :root { --rift-player-one: #00E5FF; --rift-player-two: #FF4F91; --rift-text-scale: 1; }
+        .chat-message[data-slot="1"] { --player-color: var(--rift-player-one); }
+        .chat-message[data-slot="2"] { --player-color: var(--rift-player-two); }
+        #rift-chat { font-size: calc(14px * var(--rift-text-scale)); }
+        .chat-input,.chat-text { font-size: calc(14px * var(--rift-text-scale)); }
+        .chat-meta,.chat-form label { font-size: calc(12px * var(--rift-text-scale)); }
+        #rift-voice-toggle { position: fixed; top: 8px; left: 8px; z-index: 20; font: bold 13px Arial,sans-serif; background: #0D1225; color: white; padding: 8px; border: 1px solid #8FAEFF; cursor:pointer; }
+        #rift-voice-toggle[aria-pressed="true"] { border-color:#66E8A5; color:#66E8A5; }
+        #rift-voice-toggle:disabled { display:none; }
+        #rift-access-caption { position:fixed; bottom:8px; left:50%; transform:translateX(-50%); z-index:19; background:#080A16; color:white; border:1px solid #8FAEFF; padding:5px 12px; font:bold 14px Arial,sans-serif; pointer-events:none; }
+        /* Accesibilidad ocupa exactamente la misma arena que Configuración.
+           Los controles HTML comparten sus colores, tipografía y contornos. */
+        .rift-access-dialog { position:fixed; inset:auto; margin:0; padding:0; border:0;
+            box-sizing:border-box; max-width:none; max-height:none; overflow:hidden;
+            background:transparent; color:#D9DFFB; color-scheme:dark; }
+        .rift-access-dialog::backdrop { background:transparent; }
+        .rift-access-surface { position:absolute; inset:0 auto auto 0; width:800px;height:600px;
+            transform-origin:top left; font: bold calc(16px * var(--rift-text-scale))/1.3 Arial,sans-serif; }
+        .rift-access-content { position:absolute; top:220px;left:100px;width:600px;height:303px;
+            display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding:5px 12px 8px;
+            overflow:auto;scrollbar-color:#687CA8 #0D1225; }
+        .rift-access-content[data-page="home"] { align-items:center;justify-content:center;gap:12px; }
+        .rift-access-footer { position:absolute;left:0;right:0;top:534px;display:flex;justify-content:center; }
+        .rift-access-dialog button { --accent:#8FAEFF; color:white;background:#0D1225;
+            border:2px solid var(--accent); box-shadow:0 0 6px color-mix(in srgb,var(--accent) 22%,transparent); min-height:40px;padding:8px 14px;
+            font:bold calc(16px * var(--rift-text-scale)) Arial,sans-serif; cursor:pointer; }
+        .rift-access-dialog button[data-color="amber"] { --accent:#FFB454; }
+        .rift-access-dialog button[data-color="green"] { --accent:#66E8A5; }
+        .rift-access-dialog button[data-color="purple"] { --accent:#C86BFF; }
+        .rift-access-dialog button:hover,.rift-access-dialog button:focus-visible { color:var(--accent);background:#17223D;box-shadow:0 0 12px color-mix(in srgb,var(--accent) 45%,transparent); }
+        .rift-access-category { width:390px;min-height:58px!important;font-size:calc(20px * var(--rift-text-scale))!important;text-transform:uppercase; }
+        .rift-access-footer button { width:310px;min-height:50px;font-size:calc(19px * var(--rift-text-scale)); }
+        .rift-access-section-title { margin:0 0 2px;text-align:center;color:#8FAEFF;
+            font-size:1.04em;text-transform:uppercase; }
+        .rift-pref { display:flex;justify-content:space-between;align-items:center;gap:12px;
+            min-height:33px;padding:3px 9px;box-sizing:border-box;background:#0D1225e8;border:1px solid #8faeff55; }
+        .rift-access-dialog select { color:white;background:#0D1225;border:1px solid #8FAEFF;font:inherit;
+            padding:3px 7px;min-height:28px;max-width:48%;box-sizing:border-box; }
+        .rift-access-dialog input[type="checkbox"] { appearance:none;flex:none;width:23px;height:23px;
+            margin:0;display:grid;place-content:center;background:#080B18;border:2px solid #8FAEFF;cursor:pointer; }
+        .rift-access-dialog input[type="checkbox"]:checked { border-color:#66E8A5; }
+        .rift-access-dialog input[type="checkbox"]:checked::before { content:"";width:11px;height:6px;border:solid #66E8A5;border-width:0 0 3px 3px;transform:rotate(-45deg) translateY(-2px); }
+        .rift-access-dialog :disabled { opacity:.5;cursor:not-allowed; }
+        .rift-access-range { display:flex;align-items:center;gap:8px;flex:none; }
+        .rift-access-range input { accent-color:#8FAEFF;width:135px;margin:0;cursor:pointer; }
+        .rift-access-range output { min-width:36px;text-align:center;color:#D9DFFB; }
+        .rift-access-help { margin:0;color:#D9DFFB;font-size:.81em;font-weight:normal;line-height:1.35; }
+        .rift-access-edit { align-self:center;min-width:330px; }
+        .rift-access-key-editor { display:grid;gap:5px;flex:none; }
+        .rift-key-row { display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:center;
+            padding:3px 9px;background:#0D1225e8;border:1px solid #8faeff55; }
+        .rift-key-row select { width:100%;max-width:none; }
+        .rift-access-dialog select[aria-invalid="true"] { border-color:#FFE066;box-shadow:inset 0 0 0 1px #FFE066; }
+        .rift-access-key-status { margin:0;min-height:22px;font-size:.82em;overflow-wrap:anywhere; }
+        .rift-access-key-status[data-error="true"] { color:#FFE066; }
+        .rift-access-actions { display:flex;gap:10px;justify-content:center;flex:none; }
+        .rift-access-actions button { flex:1;min-width:0;font-size:.86em; }
+        .rift-access-dialog :focus-visible,#rift-voice-toggle:focus-visible { outline:3px solid #FFE066;outline-offset:3px; }
+        [data-high-contrast="true"] .rift-access-dialog {color:white;}
+        [data-high-contrast="true"] .rift-access-dialog .rift-pref,[data-high-contrast="true"] .rift-key-row,
+        [data-high-contrast="true"] .rift-access-dialog button,[data-high-contrast="true"] .rift-access-dialog select {
+            background:#000;color:white; }
+        [data-high-contrast="true"] .rift-access-help {color:white;}
+        [data-high-contrast="true"] .chat-shell,[data-high-contrast="true"] .chat-message { background:#000; color:white; border-color:white; }
+        [data-high-contrast="true"] .chat-meta,[data-high-contrast="true"] .chat-hint,[data-high-contrast="true"] .chat-time,[data-high-contrast="true"] .chat-form label {color:white;}
     </style>
 </head>
 <body>
-    <canvas id="rift-pong" width="1600" height="1200" aria-label="Rift Pong">Tu navegador no admite Canvas.</canvas>
+    <main id="rift-layout">
+        <canvas id="rift-pong" width="1600" height="1200" tabindex="-1" aria-label="Rift Pong">Tu navegador no admite Canvas.</canvas>
+        <aside id="rift-chat" aria-labelledby="chat-title" data-rift-chat hidden>
+            <div class="chat-shell">
+                <header class="chat-header">
+                    <h2 class="chat-title" id="chat-title">CHAT</h2>
+                </header>
+                <div class="chat-content" id="chat-content">
+                    <div class="chat-log" id="chat-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Mensajes de la sala" tabindex="0">
+                        <p class="chat-empty" id="chat-empty">Aún no hay mensajes.</p>
+                    </div>
+                    <form id="chat-form" class="chat-form">
+                        <label id="chat-label" for="chat-input">Mensaje</label>
+                        <div class="chat-input-row">
+                            <input class="chat-input" id="chat-input" type="text" maxlength="240" autocomplete="off" placeholder="Escribe aquí…" aria-describedby="chat-feedback chat-hint">
+                            <button class="chat-send" id="chat-send" type="submit">ENVIAR</button>
+                        </div>
+                        <p class="chat-feedback" id="chat-feedback" role="status" aria-live="polite"></p>
+                        <p class="chat-hint" id="chat-hint">Enter para enviar · Esc para volver a la arena</p>
+                    </form>
+                </div>
+            </div>
+        </aside>
+    </main>
 </body>
 </html>

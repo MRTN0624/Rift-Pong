@@ -1,4 +1,8 @@
+import { menuDirection } from '../accessibility/Preferences.mjs';
+import { mountArenaControls } from '../ui/KeyboardControls.mjs';
+import { t } from '../i18n/LanguageManager.mjs';
 import { VictoryScene } from './VictoryScene.js';
+import { playerName, fitLabel } from '../rendering/PlayerLabels.mjs';
 import { advanceNoticeFade } from '../rendering/NoticeFade.mjs';
 
 const color = slot => slot === 1 ? '#00E5FF' : '#FF4F91';
@@ -28,16 +32,16 @@ export class OnlineResultScene extends VictoryScene {
         this.matchId = s.id;
         this.slot = this.lobby.session.slot;
         this.won = s.winner === this.slot;
-        this.resultText = this.won ? 'VICTORIA' : 'DERROTA';
+        this.resultText = this.won ? t('result.win') : t('result.loss');
         this.score = [s.scores[this.slot - 1], s.scores[2 - this.slot]];
         this.tint = color(this.slot);
         this.tiempoVisual = 0;
         this.crearFondo();
         this.createResult();
         this.createOverlay();
-        this.rematchButton = this.addAction(376, 'REVANCHA', COLORS.next, () => this.requestRematch());
-        this.backButton = this.addAction(453, 'VOLVER A LA SALA', COLORS.lobby, () => this.backToLobby());
-        this.leaveButton = this.addAction(530, this.slot === 1 ? 'CERRAR SALA' : 'ABANDONAR SALA',
+        this.rematchButton = this.addAction(376, t('button.rematch'), COLORS.next, () => this.requestRematch());
+        this.backButton = this.addAction(453, t('button.backRoom'), COLORS.lobby, () => this.backToLobby());
+        this.leaveButton = this.addAction(530, this.slot === 1 ? t('button.closeRoom') : t('button.leaveRoom'),
             COLORS.leave, () => this.leaveRoom());
 
         this.matchListener = e => {
@@ -69,7 +73,7 @@ export class OnlineResultScene extends VictoryScene {
         this.lobby.addEventListener('matcherror', this.errorListener);
 
         this.refresh();
-        this.focusFirst();
+        if (!document.activeElement?.closest?.('[data-rift-chat]')) this.focusFirst();
     }
 
     label(x, y, value, size, tint = '#FFFFFF', weight = 'bold') {
@@ -79,7 +83,7 @@ export class OnlineResultScene extends VictoryScene {
     }
 
     createResult() {
-        this.label(400, 45, 'PARTIDA FINALIZADA', 23, COLORS.text);
+        this.label(400, 45, t('result.finished'), 23, COLORS.text);
         const line = this.add.graphics().setDepth(3);
         line.lineStyle(6, 0xC86BFF, 0.08).lineBetween(350, 70, 450, 70);
         line.lineStyle(2, 0xC86BFF, 0.8).lineBetween(350, 70, 450, 70);
@@ -105,11 +109,13 @@ export class OnlineResultScene extends VictoryScene {
         this.title = this.label(400, 193, this.resultText, 41, this.tint)
             .setShadow(0, 0, this.tint, 9);
         // Marcador desde la perspectiva de cada jugador, con etiquetas.
-        this.label(338, 254, String(this.score[0]), 34, this.tint);
+        this.label(300, 254, String(this.score[0]), 34, this.tint);
         this.label(400, 254, '–', 24, COLORS.text);
-        this.label(462, 254, String(this.score[1]), 34, color(3 - this.slot));
-        this.label(338, 285, 'TÚ', 15, this.tint);
-        this.label(462, 285, 'RIVAL', 15, color(3 - this.slot));
+        this.label(500, 254, String(this.score[1]), 34, color(3 - this.slot));
+        const ownName = t('player.self', { name: playerName(this.lobby.room, this.slot) });
+        const rivalName = playerName(this.lobby.room, 3 - this.slot);
+        this.label(300, 285, ownName, fitLabel(this.renderer, ownName, 15, 180), this.tint);
+        this.label(500, 285, rivalName, fitLabel(this.renderer, rivalName, 15, 180), color(3 - this.slot));
         this.statusLabel = this.label(400, 330, '', 16, COLORS.text);
     }
 
@@ -117,9 +123,12 @@ export class OnlineResultScene extends VictoryScene {
         // Controles HTML reales, como los de la sala de espera; el
         // aspecto de los botones sigue siendo el Canvas original.
         this.overlay = document.createElement('section');
+        this.overlay.className = 'rift-ui-overlay';
         this.overlay.tabIndex = -1;
-        this.overlay.setAttribute('aria-label', this.resultText + '. Marcador: ' +
-            this.score[0] + ' a ' + this.score[1] + '.');
+        this.overlay.setAttribute('aria-label', t('result.scoreAria', {
+            result: this.resultText, own: playerName(this.lobby.room, this.slot),
+            a: this.score[0], b: this.score[1], rival: playerName(this.lobby.room, 3 - this.slot)
+        }));
         Object.assign(this.overlay.style, {
             position: 'fixed', width: '800px', height: '600px', transformOrigin: 'top left',
             pointerEvents: 'none', outline: 'none', zIndex: '10'
@@ -134,7 +143,8 @@ export class OnlineResultScene extends VictoryScene {
         });
         this.overlay.append(this.live);
         this.overlay.addEventListener('keydown', e => this.handleKey(e));
-        document.body.append(this.overlay);
+        this.overlay.addEventListener('focusin', () => this.scenes.input?.releaseAll?.());
+        mountArenaControls(this.overlay);
         this.syncOverlay();
     }
 
@@ -154,10 +164,11 @@ export class OnlineResultScene extends VictoryScene {
         const bg = node.children[0];
         const element = document.createElement('button');
         element.type = 'button';
+        element.className = 'rift-canvas-control';
         element.textContent = text;
         Object.assign(element.style, {
             position: 'absolute', left: '245px', top: (y - 29) + 'px',
-            width: '310px', height: '58px', opacity: '0',
+            width: '310px', height: '58px',
             pointerEvents: 'auto', cursor: 'pointer', padding: '0', margin: '0'
         });
         const control = { node, bg, element, action };
@@ -203,20 +214,20 @@ export class OnlineResultScene extends VictoryScene {
         const blocked = this.leaving || this.pending === 'back';
         const previousFocus = this.controls.find(c => c.element === document.activeElement);
         this.setControl(this.rematchButton, ready && !blocked && !voted && this.pending !== 'rematch',
-            voted || this.pending === 'rematch' ? 'REVANCHA SOLICITADA' : 'REVANCHA');
+            voted || this.pending === 'rematch' ? t('button.rematchRequested') : t('button.rematch'));
         this.setControl(this.backButton, active && !blocked);
         this.setControl(this.leaveButton, !this.leaving);
         let status = '';
-        if (this.leaving) status = this.slot === 1 ? 'Cerrando sala...' : 'Abandonando sala...';
+        if (this.leaving) status = this.slot === 1 ? t('lobby.closing') : t('lobby.leaving');
         else if (error) status = error;
-        else if (this.pending === 'back') status = 'Volviendo a la sala de espera...';
-        else if (!ready) status = active ? 'Esperando conexión del otro jugador...' : 'Reconectando con el servidor...';
-        else if (voted || this.pending === 'rematch') status = 'Esperando a que el otro jugador acepte…';
-        else if (other) status = 'El otro jugador solicita revancha.';
-        else status = '¿Otra partida?';
+        else if (this.pending === 'back') status = t('result.returning');
+        else if (!ready) status = active ? t('lobby.waitConnection') : t('lobby.reconnecting');
+        else if (voted || this.pending === 'rematch') status = t('result.rematchWait');
+        else if (other) status = t('result.rematchOffer');
+        else status = t('result.another');
         if (this.status !== status) {
             this.status = status;
-            this.statusElapsed = status === '¿Otra partida?' ? 0 : null;
+            this.statusElapsed = status === t('result.another') ? 0 : null;
             this.statusLabel.setText(status).setAlpha(1);
             this.live.textContent = status;
         }
@@ -225,7 +236,7 @@ export class OnlineResultScene extends VictoryScene {
 
     advanceStatus(delta) {
         if (this.statusElapsed === null) return;
-        const next = advanceNoticeFade(this.statusElapsed, delta, this.reduceMotion);
+        const next = advanceNoticeFade(this.statusElapsed, delta, this.scenes.accessibility?.reducedMotion() ?? this.reduceMotion);
         this.statusElapsed = next.done ? null : next.elapsed;
         this.statusLabel.setAlpha(next.opacity);
         // No borrar this.status: si llega otro estado idéntico, no reaparece.
@@ -242,7 +253,7 @@ export class OnlineResultScene extends VictoryScene {
         if (this.lobby.requestRematch()) {
             this.pending = 'rematch';
             this.refresh();
-        } else this.refresh('No se ha podido solicitar la revancha.');
+        } else this.refresh(t('result.rematchError'));
     }
 
     backToLobby() {
@@ -250,7 +261,7 @@ export class OnlineResultScene extends VictoryScene {
         if (this.lobby.returnToLobby()) {
             this.pending = 'back';
             this.refresh();
-        } else this.refresh('No se ha podido volver a la sala.');
+        } else this.refresh(t('result.backError'));
     }
 
     async leaveRoom() {
@@ -262,17 +273,19 @@ export class OnlineResultScene extends VictoryScene {
     }
 
     handleKey(event) {
+        if (event.code && event.key !== 'Tab') this.scenes.input?.suppressUntilRelease?.(event.code);
         event.stopPropagation();
+        if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
         if (event.repeat && ['Enter', ' ', 'Escape'].includes(event.key)) {
             event.preventDefault();
             return;
         }
-        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        if (menuDirection(event,this.scenes.input)) {
             event.preventDefault();
             const list = this.controls.filter(c => !c.element.disabled);
-            if (!list.length) return;
+            if (!list.length || event.repeat) return;
             const i = list.findIndex(c => c.element === document.activeElement);
-            const next = i < 0 ? 0 : (i + (event.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length;
+            const next = i < 0 ? (menuDirection(event,this.scenes.input) === 'ArrowDown' ? 0 : list.length - 1) : (i + (menuDirection(event,this.scenes.input) === 'ArrowDown' ? 1 : -1) + list.length) % list.length;
             list[next].element.focus({ preventScroll: true });
         }
     }

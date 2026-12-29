@@ -95,3 +95,18 @@ test('Cancela una petición que supera el tiempo límite', async () => {
     });
     await assert.rejects(api.health(), { code: 'TIMEOUT' });
 });
+
+test('Envía el alias opcional como JSON, sin alterar la API sin nombre', async () => {
+    const calls = [];
+    const api = new RoomApiClient('/api', { fetchImpl: async (url, options) => {
+        calls.push([url, options]);
+        return json({ room: { code: 'ABCD23' } });
+    } });
+    await api.createRoom('Martín');
+    await api.joinRoom('abcd23', 'Lucía');
+    await api.createRoom();
+    assert.deepEqual(JSON.parse(calls[0][1].body), { name: 'Martín' });
+    assert.deepEqual(JSON.parse(calls[1][1].body), { name: 'Lucía' });
+    assert.equal(calls[0][1].headers['Content-Type'], 'application/json');
+    assert.equal(calls[2][1].body, undefined);
+});

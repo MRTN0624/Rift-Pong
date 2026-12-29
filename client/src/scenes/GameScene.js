@@ -1,3 +1,7 @@
+import { actionDown, consumePause, controlsText } from '../accessibility/Preferences.mjs';
+import { localPlayerName, normalizeName, fitLabel } from '../rendering/PlayerLabels.mjs';
+import { KeyboardControls } from '../ui/KeyboardControls.mjs';
+import { language, t } from '../i18n/LanguageManager.mjs';
 import { CanvasScene } from '../rendering/CanvasScene.js';
 import { advanceBall } from '../../../shared/PongPhysics.cjs';
 const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
@@ -14,10 +18,12 @@ export class GameScene extends CanvasScene {
     init(data) {
         this.numeroJugadores = data.numeroJugadores ?? 2;
         this.modoJuego = data.modoJuego ?? 'local';
+        this.nombres = Array.isArray(data.nombres) ? data.nombres.slice(0,2).map(normalizeName) : undefined;
     }
 
     create(data = {}) {
         this.init(data);
+        this.renderedLanguage = language.current;
         this.pauseHeld = false;
 
         this.partidaTerminada = false;
@@ -143,7 +149,7 @@ export class GameScene extends CanvasScene {
         this.animacionPortales = 0;
 
         this.botonPausa = this.crearBoton(
-            720, 35, 'PAUSA',
+            720, 35, t('button.pause'),
             '#8FAEFF', '#8FAEFF',
             () => this.alternarPausa(),
             125, 18
@@ -153,7 +159,68 @@ export class GameScene extends CanvasScene {
         this.botonPausa.setDepth(60);
 
         this.crearMenuPausa();
+        this.focusLayer = new KeyboardControls(this.renderer.canvas, this.input, () => this.alternarPausa());
+        this.focusLayer.addNode('pause', this.botonPausa, () => !this.enPausa && !this.partidaTerminada);
+        const local = this.localPauseLabels;
+        for (const [key, node] of [
+            ['continue', local?.continuar || this.continueButton],
+            ['restart', local?.reiniciar],
+            ['settings', local?.configuracion || this.settingsButton],
+            ['leave', local?.volver || this.leaveButton]
+        ]) this.focusLayer.addNode(key, node, () => this.enPausa);
+        this.focusLayer.sync();
+        this.keyboardPauseState = this.enPausa;
+        if (this.modoJuego === 'local' && this.scenes.accessibility) {
+            this.localLabels = [1,2].map(slot => this.add.text(slot===1?310:490,12,'',{fontSize:'15px',maxWidth:160,fontStyle:'bold',color:slot===1?'#00E5FF':'#FF4F91'}).setDepth(16));
+            this.controlHint = this.add.text(400,578,'',{fontSize:'13px',maxWidth:700,fontStyle:'bold',color:'#D9DFFB'}).setDepth(16);
+            this.updateLocalLabels();
+        }
+        if (this.scenes.accessibility) this.identityMarkers=this.add.graphics().setDepth(17);
 
+    }
+
+    updateLocalLabels() {
+        if(!this.localLabels)return;
+        this.localLabels.forEach((node,i)=>{
+            const name=localPlayerName(this.nombres,i+1,this.numeroJugadores);
+            node.setText(name);node.args[1].fontSize=fitLabel(this.renderer,name,15,140)+'px';
+        });
+        const prefs=this.scenes.accessibility;
+        const label=(slot,group)=>localPlayerName(this.nombres,slot,this.numeroJugadores)+': '+controlsText(prefs,group);
+        const hint=this.numeroJugadores===1?label(1,'solo'):label(1,'one')+'  |  '+label(2,'two');
+        this.controlHint.setText(hint);this.controlHint.args[1].fontSize=fitLabel(this.renderer,hint,13,660)+'px';
+    }
+    pausePressed() {
+        const p=this.scenes.accessibility;
+        return consumePause(this.input,p,this.numeroJugadores===1?['solo']:['one','two']);
+    }
+    direction(group,paddle) {
+        const prefs=this.scenes.accessibility;
+        const up=actionDown(this.input,prefs,group,'up'),down=actionDown(this.input,prefs,group,'down');
+        if(up||down)return Number(down)-Number(up);
+        if(prefs?.values.pointer && ['solo','online'].includes(group) && this.input.pointer && (!globalThis.document || document.activeElement===this.renderer.canvas)){
+            const diff=this.input.pointer.y-paddle.y;return Math.abs(diff)>5?Math.sign(diff):0;
+        }
+        return 0;
+    }
+    drawAccessibility() {
+        const g=this.identityMarkers;if(!g)return;g.clear();
+        // Posición y marcas distinguibles sin depender exclusivamente del color.
+        for(const [p,n] of [[this.pala,1],[this.pala2,2]]){
+            g.fillStyle(0x000000,1);
+            for(let i=0;i<n;i++)g.fillRect(p.x-6,p.y-2+(i-(n-1)/2)*10,12,4);
+        }
+        if(this.scenes.accessibility.values.palette!=='standard'||this.scenes.accessibility.values.contrast){
+            for(const portal of this.portales||[]){
+                const n=portal.propietario||portal.owner;
+                g.fillStyle(0xffffff,1);for(let i=0;i<n;i++)g.fillRect(portal.x-6,portal.y-3+(i-(n-1)/2)*10,12,4);
+            }
+        }
+        if(this.scenes.accessibility.reducedMotion() && (this.enPausa||this.partidaTerminada)){
+            for(const node of [this.estelaPelota,this.lucesPalas,this.haloPelota,this.efectos])node?.clear();
+            this.historialPelota=[];this.particulas=[];this.textoPuntos1.setScale(1).setAlpha(1);this.textoPuntos2.setScale(1).setAlpha(1);
+            this.actualizarDestellos(0);this.dibujarPortales();
+        }
     }
 
     crearAmbiente() {
@@ -210,6 +277,7 @@ export class GameScene extends CanvasScene {
     }
 
     crearParticulas(x, y, color, cantidad = 12) {
+        if(this.scenes.accessibility?.reducedMotion())return;
         for (let i = 0; i < cantidad; i++) {
             const angulo =
                 Math.PI * 2 * i / cantidad +
@@ -231,6 +299,13 @@ export class GameScene extends CanvasScene {
     }
 
     actualizarVisuales(delta) {
+        if(this.scenes.accessibility?.reducedMotion()){
+            for(const node of [this.estrellas,this.estelaPelota,this.lucesPalas,this.haloPelota,this.efectos])node.clear();
+            this.historialPelota=[];this.particulas=[];
+            this.textoPuntos1.setScale(1).setAlpha(1);this.textoPuntos2.setScale(1).setAlpha(1);
+            this.brilloPuntos1=this.brilloPuntos2=this.brilloPala1=this.brilloPala2=0;
+            this.actualizarDestellos(0);this.dibujarPortales();return;
+        }
         const dt = Math.min(delta, 50) / 1000;
         this.tiempoVisual += dt;
         const t = this.tiempoVisual;
@@ -403,7 +478,7 @@ export class GameScene extends CanvasScene {
         this.portales.forEach((portal, indice) => {
             const g = portal.grafico;
             const { x, y, color } = portal;
-            const t = this.animacionPortales;
+            const t = this.scenes.accessibility?.reducedMotion() ? 0 : this.animacionPortales;
             const pulso = Math.sin(t * 3 + indice) * 2;
 
             g.clear();
@@ -530,6 +605,7 @@ export class GameScene extends CanvasScene {
     }
 
     crearDestello(x, y, color) {
+        if(this.scenes.accessibility?.reducedMotion())return;
         const grafico = this.add.graphics().setDepth(12);
 
         this.destellos.push({
@@ -542,6 +618,7 @@ export class GameScene extends CanvasScene {
     }
 
     actualizarDestellos(delta) {
+        if(this.scenes.accessibility?.reducedMotion()){for(const d of this.destellos)d.grafico.destroy();this.destellos=[];return;}
         for (let i = this.destellos.length - 1; i >= 0; i--) {
             const d = this.destellos[i];
 
@@ -892,7 +969,7 @@ export class GameScene extends CanvasScene {
 
         // Título de pausa.
         const titulo = this.add.text(
-            400, 125, 'PAUSA', {
+            400, 125, t('button.pause'), {
                 fontSize: '48px',
                 fontFamily: 'Arial',
                 color: '#8FAEFF',
@@ -908,7 +985,7 @@ export class GameScene extends CanvasScene {
         // Botón CONTINUAR.
         const continuar = this.crearBoton(
             400, 205,
-            'CONTINUAR',
+            t('button.continue'),
             '#66E8A5',
             '#66E8A5',
             () => this.alternarPausa()
@@ -917,25 +994,26 @@ export class GameScene extends CanvasScene {
         // Botón REINICIAR.
         const reiniciar = this.crearBoton(
             400, 285,
-            'REINICIAR',
+            t('button.restart'),
             '#C86BFF',
             '#C86BFF',
             () => this.scenes.start('GameScene', {
                 modoJuego: this.modoJuego,
-                numeroJugadores: this.numeroJugadores
+                numeroJugadores: this.numeroJugadores,
+                ...(this.nombres ? { nombres: this.nombres } : {})
             })
         );
 
         // Configuración temporal: la partida permanece pausada.
         const configuracion = this.crearBoton(
-            400, 365, 'CONFIGURACIÓN', '#00E5FF', '#00E5FF',
+            400, 365, t('button.settings'), '#8FAEFF', '#8FAEFF',
             () => this.scenes.openTemporary('SettingsScene')
         );
 
         // Botón VOLVER AL MENÚ.
         const volver = this.crearBoton(
             400, 445,
-            'VOLVER AL MENÚ',
+            t('button.menu'),
             '#FFB454',
             '#FFB454',
             () => this.scenes.start('MenuScene'),
@@ -944,6 +1022,7 @@ export class GameScene extends CanvasScene {
         );
 
         // Orden de los elementos.
+        this.localPauseLabels = { titulo, continuar, reiniciar, configuracion, volver };
         this.menuPausa.add([
             fondo,
             panel,
@@ -973,7 +1052,28 @@ export class GameScene extends CanvasScene {
                 elemento.input.enabled = this.enPausa;
             }
         });
+        this.syncKeyboardPause();
     }
+
+    syncKeyboardPause() {
+        if (!this.focusLayer || this.scenes.current !== this) return;
+        this.scenes.syncCanvasTab?.();
+        const doc = globalThis.document;
+        const active = doc?.activeElement;
+        const arenaFocus = !active || active === this.renderer.canvas || active === doc?.body;
+        const previous = this.focusLayer.focused()?.key;
+        const opened = this.enPausa && !this.keyboardPauseState;
+        this.keyboardPauseState = this.enPausa;
+        this.focusLayer.sync();
+        // Continuar es el primer destino al abrir la pausa. No robar el
+        // foco si el jugador está escribiendo en el chat.
+        if (opened && arenaFocus && !previous) this.focusLayer.focusFirst();
+        if (!this.enPausa && previous && previous !== 'pause')
+            this.renderer.canvas.focus?.({ preventScroll: true });
+    }
+
+    destroy() { this.focusLayer?.destroy(); }
+
     reflejarAlturaIA(y) {
         const recorrido = 580;
         const periodo = recorrido * 2;
@@ -1178,14 +1278,27 @@ export class GameScene extends CanvasScene {
         });
     }
 
+    refreshLanguage() {
+        this.renderedLanguage = language.current;
+        this.botonPausa.children.at(-1).setText(t('button.pause'));
+        if (this.localPauseLabels) {
+            const { titulo, continuar, reiniciar, configuracion, volver } = this.localPauseLabels;
+            titulo.setText(t('button.pause'));
+            for (const [node, key] of [[continuar, 'button.continue'], [reiniciar, 'button.restart'],
+                [configuracion, 'button.settings'], [volver, 'button.menu']])
+                node.children.at(-1).setText(t(key));
+        }
+    }
+
     onReturn() {
+        if (this.renderedLanguage !== language.current) this.refreshLanguage();
         // Consumir las teclas mantenidas al cerrar configuración.
-        this.pauseHeld = this.input.isDown('Escape') ||
-            (this.numeroJugadores === 2 && this.modoJuego === 'local' && this.input.isDown('Enter'));
+        this.pauseHeld = this.pausePressed();
+        this.updateLocalLabels();
     }
 
     update(time, delta) {
-        const pause = this.input.isDown('Escape') || (this.numeroJugadores === 2 && this.modoJuego === 'local' && this.input.isDown('Enter'));
+        const pause = this.pausePressed();
         if (pause && !this.pauseHeld) this.alternarPausa();
         this.pauseHeld = pause;
 
@@ -1199,13 +1312,7 @@ export class GameScene extends CanvasScene {
         const yAnteriorPala2 = this.pala2.y;
 
         // Jugador 1: W/S.
-        if (this.input.isDown('KeyW')) {
-            this.pala.y -= movimiento;
-        }
-
-        if (this.input.isDown('KeyS')) {
-            this.pala.y += movimiento;
-        }
+        this.pala.y += movimiento * this.direction(this.numeroJugadores===1?'solo':'one',this.pala);
 
         this.pala.y = clamp(
             this.pala.y, 50, 550
@@ -1215,13 +1322,7 @@ export class GameScene extends CanvasScene {
         if (this.numeroJugadores === 1) {
             this.actualizarIA(delta);
         } else {
-            if (this.input.isDown('ArrowUp')) {
-                this.pala2.y -= movimiento;
-            }
-
-            if (this.input.isDown('ArrowDown')) {
-                this.pala2.y += movimiento;
-            }
+            this.pala2.y += movimiento * this.direction('two',this.pala2);
 
             this.pala2.y = clamp(
                 this.pala2.y, 50, 550
@@ -1320,7 +1421,8 @@ export class GameScene extends CanvasScene {
             ganador,
             puntuaciones: [this.puntos1, this.puntos2],
             modoJuego: this.modoJuego,
-            numeroJugadores: this.numeroJugadores
+            numeroJugadores: this.numeroJugadores,
+                ...(this.nombres ? { nombres: this.nombres } : {})
         });
     }
 }

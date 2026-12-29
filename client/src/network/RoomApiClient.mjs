@@ -19,16 +19,16 @@ export class RoomApiClient {
         return this.request('/health');
     }
 
-    async createRoom() {
-        return this.request('/rooms', 'POST');
+    async createRoom(name) {
+        return this.request('/rooms', 'POST', {}, name === undefined ? undefined : { name });
     }
 
     async getRoom(code) {
         return this.request('/rooms/' + this.normalizeCode(code));
     }
 
-    async joinRoom(code) {
-        return this.request('/rooms/' + this.normalizeCode(code) + '/join', 'POST');
+    async joinRoom(code, name) {
+        return this.request('/rooms/' + this.normalizeCode(code) + '/join', 'POST', {}, name === undefined ? undefined : { name });
     }
 
     async leaveRoom(code, token) {
@@ -48,7 +48,7 @@ export class RoomApiClient {
         return normalized;
     }
 
-    async request(path, method = 'GET', headers = {}) {
+    async request(path, method = 'GET', headers = {}, body) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), this.timeoutMs);
 
@@ -56,8 +56,12 @@ export class RoomApiClient {
             // No reintentamos POST automáticamente: podría duplicar una sala.
             const response = await this.fetchImpl(this.baseURL + path, {
                 method,
-                headers: { Accept: 'application/json', ...headers },
+                headers: { Accept: 'application/json', ...headers,
+                    ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+                ...(body === undefined ? {} : { body: JSON.stringify(body) }),
                 cache: 'no-store',
+                redirect: 'error',
+                credentials: 'omit',
                 signal: controller.signal
             });
 

@@ -5,15 +5,16 @@ const healthRoutes = require('./routes/health.routes.js');
 const { createRoomsRouter } = require('./routes/rooms.routes.js');
 const { RoomService, RoomError } = require('./services/RoomService.js');
 
-function createRiftServer({ roomService = new RoomService() } = {}) {
+const { createSecurityPolicy, securityHeaders, apiGuard } = require('./security/policy.js');
+
+function createRiftServer({ roomService = new RoomService(), socketOptions, securityOptions } = {}) {
     const app = express();
 
     app.disable('x-powered-by');
-    app.use('/api', (req, res, next) => {
-        res.set('Cache-Control', 'no-store');
-        next();
-    });
-    app.use('/api', express.json({ limit: '4kb' }));
+    const policy = createSecurityPolicy(app, securityOptions);
+    app.use(securityHeaders);
+    app.use('/api', apiGuard(policy));
+    app.use('/api', express.json({ limit: '4kb', inflate: false }));
 
     app.use('/api/health', healthRoutes);
     app.use('/api/rooms', createRoomsRouter(roomService));
@@ -57,18 +58,21 @@ function createRiftServer({ roomService = new RoomService() } = {}) {
             });
         }
 
-        console.error(error);
+        // No registrar cuerpos, cabeceras, credenciales ni mensajes de chat.
+        console.error('Error interno procesando una petición.');
         return res.status(500).json({
             error: { code: 'INTERNAL_ERROR', message: 'Error interno del servidor.' }
         });
     });
 
     // HTTP y WebSocket comparten el mismo servidor y puerto.
-    const server = createServer(app);
-    const { wss, matchService } = createLobbySockets(server, roomService);
+    const server = createServer({ headersTimeout: 10_000, requestTimeout: 15_000, keepAliveTimeout: 5000,
+        maxHeaderSize: 8192 }, app);
+    server.maxHeadersCount = 64;
+    const { wss, matchService, getStats } = createLobbySockets(server, roomService, socketOptions, policy);
 
     // El servicio se expone solo internamente para las pruebas de integración.
-    return { app, server, wss, roomService, matchService };
+    return { app, server, wss, roomService, matchService, getStats };
 }
 
 if (require.main === module) {

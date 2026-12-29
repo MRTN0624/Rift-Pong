@@ -20,15 +20,15 @@ function memoryStorage() {
         removeItem: key => entries.delete(key)
     };
 }
-async function waitFor(predicate) {
-    const deadline = Date.now() + 3000;
+async function waitFor(predicate, timeoutMs = 3000) {
+    const deadline = Date.now() + timeoutMs;
     while (!predicate()) {
         if (Date.now() >= deadline) throw new Error('Estado de sala no recibido');
         await new Promise(resolve => setTimeout(resolve, 10));
     }
 }
 
-async function setup(t, service = new RoomService()) {
+async function setup(t, service = new RoomService(), heartbeatOptions) {
     const backend = createRiftServer({ roomService: service });
     backend.server.listen(0, '127.0.0.1');
     await once(backend.server, 'listening');
@@ -36,7 +36,7 @@ async function setup(t, service = new RoomService()) {
     const api = new RoomApiClient(base + '/api');
     const clients = [];
     function make(storage = memoryStorage()) {
-        const network = new WebSocketClient(base.replace('http:', 'ws:') + '/rift-ws');
+        const network = new WebSocketClient(base.replace('http:', 'ws:') + '/rift-ws', heartbeatOptions);
         const lobby = new LobbyClient(network, api, { storage, retryBaseMs: 50, attachTimeoutMs: 500 });
         clients.push(lobby);
         return lobby;
@@ -391,4 +391,161 @@ test('Resultado real de servidor y revancha: acuerdo bilateral, votos simultáne
     assert(await host.leave());
     await waitFor(() => guest.state === 'ended');
     assert.equal(guest.match, null);
+});
+
+test('Chat WebSocket: dos salas, eco confirmado, límites, reconexión y privacidad al cambiar rival', { timeout: 10000 }, async t => {
+    const { api, make } = await setup(t);
+    const host = make(), guest = make(), other = make(), otherGuest = make();
+    host.begin(await api.createRoom());
+    other.begin(await api.createRoom());
+    await waitFor(() => host.chatReady && other.chatReady);
+    assert.equal(host.sendChat('solo', 'solo'), false);
+    guest.begin(await api.joinRoom(host.session.code));
+    otherGuest.begin(await api.joinRoom(other.session.code));
+    await waitFor(() => [host, guest, other, otherGuest].every(l => l.canChat()));
+    let ack, error;
+    host.addEventListener('chatack', e => { ack = e.detail; });
+    host.addEventListener('chaterror', e => { error = e.detail; });
+    assert.equal(host.sendChat('  hola jugador 2  ', 'first'), true);
+    await waitFor(() => ack === 'first' && guest.chatMessages.length === 1);
+    assert.equal(host.chatMessages[0].text, 'hola jugador 2');
+    assert.equal(guest.chatMessages[0].slot, 1);
+    assert.deepEqual(host.chatMessages, guest.chatMessages);
+    other.sendChat('otra sala', 'separate');
+    await waitFor(() => otherGuest.chatMessages.length === 1);
+    assert.equal(guest.chatMessages.length, 1);
+    assert.equal(other.chatMessages.length, 1);
+    assert.equal(other.chatMessages[0].text, 'otra sala');
+    assert.equal(guest.sendChat('x'.repeat(241), 'too-long'), false);
+    host.network.send('chat:send', { text: 'fake', requestId: 'fake', slot: 2 });
+    await waitFor(() => error?.requestId === 'fake');
+    assert.equal(host.chatMessages.length, 1);
+    guest.sendChat('respuesta', 'reply');
+    await waitFor(() => host.chatMessages.length === 2);
+    guest.suspend();
+    await waitFor(() => !host.room.ready);
+    assert.equal(host.sendChat('offline', 'offline'), false);
+    guest.resumeConnection();
+    await waitFor(() => guest.canChat() && host.canChat());
+    assert.deepEqual(guest.chatMessages, host.chatMessages);
+    // El historial también se restaura en una nueva instancia (recarga).
+    const saved = guest.readSaved();
+    guest.suspend();
+    const refreshed = make();
+    refreshed.resume(saved);
+    await waitFor(() => refreshed.canChat());
+    assert.deepEqual(refreshed.chatMessages, host.chatMessages);
+    for (let i = 0; i < 4; i++) host.sendChat('más ' + i, 'more-' + i);
+    await waitFor(() => refreshed.chatMessages.length === 6);
+    host.sendChat('exceso', 'excess');
+    await waitFor(() => error?.requestId === 'excess');
+    assert.match(error.message, /Demasiados/);
+    await refreshed.leave();
+    await waitFor(() => host.room.playerCount === 1 && host.chatMessages.length === 0);
+    const replacement = make();
+    replacement.begin(await api.joinRoom(host.session.code));
+    await waitFor(() => replacement.canChat() && host.canChat());
+    assert.equal(replacement.chatMessages.length, 0);
+    assert.equal(host.chatMessages.length, 0);
+    assert.equal(otherGuest.chatMessages.length, 1);
+    await host.leave();
+    await waitFor(() => replacement.state === 'ended');
+    assert.equal(replacement.chatMessages.length, 0);
+});
+
+test('Chat durante la partida: el tráfico de mensajes no cambia la fase ni detiene la simulación', { timeout: 10000 }, async t => {
+    const { api, make } = await setup(t);
+    const host = make(), guest = make();
+    host.begin(await api.createRoom());
+    await waitFor(() => host.chatReady);
+    guest.begin(await api.joinRoom(host.session.code));
+    await waitFor(() => host.canChat() && guest.canChat());
+    assert(host.startMatch());
+    await waitFor(() => host.match?.phase === 'playing' && guest.match?.phase === 'playing', 5000);
+    const tick = host.match.tick;
+    assert(guest.sendChat('¡Buena partida!', 'playing-message'));
+    await waitFor(() => host.chatMessages.length === 1 && host.match.tick > tick);
+    assert.equal(host.match.phase, 'playing');
+    assert.equal(guest.match.phase, 'playing');
+    assert.equal(host.chatMessages[0].slot, 2);
+    assert(host.requestPause());
+    await waitFor(() => host.match.phase === 'paused' && guest.match.phase === 'paused');
+    assert(host.sendChat('¿Continuamos?', 'pause-message'));
+    await waitFor(() => guest.chatMessages.length === 2);
+    assert.equal(guest.match.phase, 'paused');
+    assert(guest.resumeMatch());
+    await waitFor(() => host.match.phase === 'countdown' && guest.match.phase === 'countdown');
+    assert.deepEqual(host.chatMessages, guest.chatMessages);
+});
+
+test('Alias online: presencia, autor del chat, recarga y cambio de invitado', { timeout: 8000 }, async t => {
+    const { api, make } = await setup(t);
+    const host = make(), guest = make();
+    host.begin(await api.createRoom('Martín'));
+    await waitFor(() => host.chatReady);
+    guest.begin(await api.joinRoom(host.session.code, 'Lucía'));
+    await waitFor(() => host.canChat() && guest.canChat());
+    assert.deepEqual(host.room.slots.map(p => p.name), ['Martín','Lucía']);
+    assert.equal(guest.preferredName, 'Lucía');
+    assert(guest.sendChat('hola', 'a1'));
+    await waitFor(() => host.chatMessages.length === 1);
+    assert.equal(host.chatMessages[0].name, 'Lucía');
+    assert.equal(host.chatMessages[0].slot, 2);
+    // El cliente no puede suplantar el alias del anfitrión.
+    let error;
+    guest.addEventListener('chaterror', e => { error = e.detail; });
+    guest.network.send('chat:send', { text: 'fake', requestId: 'spoof', name: 'Martín' });
+    await waitFor(() => error?.requestId === 'spoof');
+    assert.equal(host.chatMessages.length, 1);
+    const saved = guest.readSaved();
+    guest.suspend();
+    const refreshed = make();
+    refreshed.resume(saved);
+    await waitFor(() => refreshed.canChat());
+    assert.equal(refreshed.preferredName, 'Lucía');
+    assert.equal(refreshed.chatMessages[0].name, 'Lucía');
+    await refreshed.leave();
+    await waitFor(() => host.room.playerCount === 1 && host.chatMessages.length === 0);
+    const replacement = make();
+    replacement.begin(await api.joinRoom(host.session.code, 'Alex'));
+    await waitFor(() => replacement.canChat() && host.canChat());
+    assert.equal(host.room.slots[1].name, 'Alex');
+    assert.equal(replacement.chatMessages.length, 0);
+});
+
+
+test('Heartbeat del navegador: servidor silencioso sin cierre, recuperación de la misma sesión y limpieza de temporizadores',
+    { timeout: 10000 }, async t => {
+    const { wss, api, make, roomService, getStats } = await setup(t, new RoomService(),
+        { heartbeatIntervalMs: 70, heartbeatTimeoutMs: 250 });
+    const lobby = make();
+    const session = await api.createRoom();
+    lobby.begin(session);
+    await waitFor(() => lobby.state === 'connected');
+    const first = lobby.network.socket;
+    // Sin pong de aplicación, pero la conexión TCP sigue abierta.
+    const serverSocket = [...wss.clients][0];
+    const handler = serverSocket.listeners('message')[0];
+    serverSocket.removeListener('message', handler);
+    serverSocket.on('message', (raw, binary) => {
+        if (JSON.parse(raw.toString()).type !== 'ping') handler(raw, binary);
+    });
+    let reconnecting = false;
+    lobby.addEventListener('change', () => {
+        if (lobby.state === 'reconnecting') reconnecting = true;
+    });
+    await waitFor(() => reconnecting && lobby.state === 'connected' && lobby.network.socket !== first);
+    assert.equal(lobby.session.code, session.room.code);
+    assert.equal(lobby.session.token, session.player.token);
+    assert.equal(roomService.get(session.room.code).connectedCount, 1);
+    await waitFor(() => getStats().connections === 1);
+    // El servidor nuevo responde normalmente: no se repite la reconexión.
+    const recovered = lobby.network.socket;
+    await new Promise(resolve => setTimeout(resolve, 600));
+    assert.equal(lobby.state, 'connected');
+    assert.equal(lobby.network.socket, recovered);
+    assert.equal(await lobby.leave(), true);
+    await waitFor(() => getStats().connections === 0);
+    assert.equal(lobby.network.heartbeatTimer, null);
+    assert.equal(lobby.network.pongTimer, null);
 });

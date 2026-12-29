@@ -1,4 +1,7 @@
+import { consumePause,controlsText } from '../accessibility/Preferences.mjs';
+import { language, t } from '../i18n/LanguageManager.mjs';
 import { GameScene } from './GameScene.js';
+import { playerName, fitLabel } from '../rendering/PlayerLabels.mjs';
 import { PaddlePrediction } from '../network/PaddlePrediction.mjs';
 import { SnapshotInterpolator, lerp, interpolateBall } from '../network/SnapshotInterpolator.mjs';
 
@@ -30,7 +33,15 @@ export class OnlineGameScene extends GameScene {
         this.lastSnapshot = null;
         this.connected = this.lobby.state === 'connected';
         this.leaving = false;
-        this.info = this.label(400, 578, 'TÚ: JUGADOR ' + this.slot + ' · W/S O ↑/↓ · ESC / ENTER', 15, CSS(this.slot)).setDepth(16);
+        this.playerLabels = [];
+        for (const slot of [1, 2]) {
+            const name = playerName(this.lobby.room, slot);
+            this.playerLabels.push(this.label(slot === 1 ? 310 : 490, 12, name,
+                fitLabel(this.renderer, name, 15, 166), CSS(slot)).setDepth(16));
+        }
+        this.info = this.label(400, 578, this.controlsHint(), 15, CSS(this.slot)).setDepth(16);
+        this.info.args[1].maxWidth=730;
+        this.playerLabels.forEach(node=>node.args[1].maxWidth=166);
         this.createStatusPanel();
         this.matchListener = e => {
             if (e.detail) this.receive(e.detail);
@@ -52,13 +63,17 @@ export class OnlineGameScene extends GameScene {
             }
             this.syncPausePanel();
         };
-        this.errorListener = e => this.info.setText(e.detail);
+        this.errorListener = e => { this.infoError = true; this.info.setText(e.detail); };
         this.lobby.addEventListener('matchchange', this.matchListener);
         this.lobby.addEventListener('change', this.roomListener);
         this.lobby.addEventListener('matcherror', this.errorListener);
         this.receive(this.lobby.match, false);
     }
 
+    controlsHint() {
+        const name=playerName(this.lobby.room,this.slot);
+        return this.scenes.accessibility ? t('access.controls',{name,keys:controlsText(this.scenes.accessibility,'online')}) : t('player.controls',{name});
+    }
     label(x, y, text, size, tint = '#FFFFFF') {
         return this.add.text(x, y, text, {
             fontFamily: 'Arial', fontSize: size + 'px', fontStyle: 'bold', color: tint
@@ -94,16 +109,16 @@ export class OnlineGameScene extends GameScene {
             frame.lineBetween(x, y, x, y + sy * 32);
         }
 
-        this.pauseTitle = this.label(0, -145, 'PAUSA', 48, '#8FAEFF')
+        this.pauseTitle = this.label(0, -145, t('button.pause'), 48, '#8FAEFF')
             .setShadow(0, 0, '#8FAEFF', 15);
         this.pauseText = this.label(0, -87, '', 18);
         this.pauseHint = this.label(0, -61, '', 15, '#AABBDD');
-        this.continueButton = this.crearBoton(0, -5, 'CONTINUAR',
+        this.continueButton = this.crearBoton(0, -5, t('button.continue'),
             '#66E8A5', '#66E8A5', () => this.resumeMatch(), 310);
-        this.settingsButton = this.crearBoton(0, 70, 'CONFIGURACIÓN',
-            '#00E5FF', '#00E5FF', () => this.openSettings(), 310);
+        this.settingsButton = this.crearBoton(0, 70, t('button.settings'),
+            '#8FAEFF', '#8FAEFF', () => this.openSettings(), 310);
         this.leaveButton = this.crearBoton(0, 145,
-            this.lobby.session.slot === 1 ? 'CERRAR SALA' : 'ABANDONAR SALA',
+            this.lobby.session.slot === 1 ? t('button.closeRoom') : t('button.leaveRoom'),
             '#FFB454', '#FFB454', () => this.leaveMatch(), 310);
         this.menuPausa.add([
             shade, bg, frame, this.pauseTitle, this.pauseText, this.pauseHint,
@@ -130,18 +145,20 @@ export class OnlineGameScene extends GameScene {
             // Si el rival continúa, la cuenta atrás de servidor nos devuelve
             // automáticamente a la arena, incluso desde configuración.
             if (this.scenes.suspended === this) this.scenes.closeTemporary();
+            this.syncKeyboardPause();
             return;
         }
 
         this.pauseText.setText(waiting
-            ? (!this.connected ? 'Reconectando con el servidor…' : 'Esperando al otro jugador…')
-            : (s.pausedBy === this.slot ? 'Has pausado la partida.' : 'El jugador ' + s.pausedBy + ' ha pausado la partida.'));
+            ? (!this.connected ? t('lobby.reconnectingShort') : t('lobby.waitPlayerShort'))
+            : (s.pausedBy === this.slot ? t('game.pausedSelf') : t('game.pausedOther', { name: playerName(this.lobby.room, s.pausedBy) })));
         this.pauseHint.setText(waiting
-            ? (s.pausedBy !== null ? 'La pausa manual se conservará.' : 'La partida sigue suspendida.')
-            : 'Cualquiera puede continuar (Esc o Enter).');
+            ? (s.pausedBy !== null ? t('game.pausePreserved') : t('game.suspended'))
+            : t('game.resumeHint'));
         this.continueButton.setVisible(!waiting);
         this.settingsButton.y = waiting ? 15 : 70;
         this.leaveButton.y = waiting ? 90 : 145;
+        this.syncKeyboardPause();
     }
 
     createStatusPanel() {
@@ -152,7 +169,7 @@ export class OnlineGameScene extends GameScene {
     }
 
     pausePressed() {
-        return this.input.isDown('Escape') || this.input.isDown('Enter');
+        return consumePause(this.input,this.scenes.accessibility,['online']);
     }
 
     alternarPausa() {
@@ -167,8 +184,26 @@ export class OnlineGameScene extends GameScene {
     }
 
     onReturn() {
+        if (this.renderedLanguage !== language.current) {
+            this.refreshLanguage();
+            this.pauseTitle.setText(t('button.pause'));
+            for (const [button, key] of [[this.continueButton, 'button.continue'],
+                [this.settingsButton, 'button.settings'],
+                [this.leaveButton, this.slot === 1 ? 'button.closeRoom' : 'button.leaveRoom']])
+                button.children.at(-1).setText(t(key));
+            this.playerLabels.forEach((label, index) => {
+                const name = playerName(this.lobby.room, index + 1);
+                label.setText(name);
+                label.args[1].fontSize = fitLabel(this.renderer, name, 15, 166) + 'px';
+            });
+            this.info.setText(this.infoError && this.lobby.matchNotice ? this.lobby.matchNotice :
+                this.controlsHint());
+            this.statusText.setText(t('game.prepare'));
+            this.syncPausePanel();
+        }
         // Consumir ambas teclas si están pulsadas al volver de configuración.
         this.pauseHeld = this.pausePressed();
+        if(!this.infoError)this.info.setText(this.controlsHint());
         this.lastInput = null;
         this.lastSent = -Infinity;
     }
@@ -324,9 +359,7 @@ export class OnlineGameScene extends GameScene {
 
         const playing = !this.resetPredictionOnSnapshot && !this.enPausa && !this.leaving && !this.waitingForPlayers() && s.phase === 'playing';
         if (playing) {
-            const up = this.input.isDown('KeyW') || this.input.isDown('ArrowUp');
-            const down = this.input.isDown('KeyS') || this.input.isDown('ArrowDown');
-            const direction = Number(down) - Number(up);
+            const direction = this.direction('online',this.slot===1?this.pala:this.pala2);
             if (direction !== this.lastInput || time - this.lastSent >= 50) {
                 if (this.lobby.sendInput(direction)) {
                     this.lastInput = direction;
@@ -343,7 +376,7 @@ export class OnlineGameScene extends GameScene {
 
         this.statusPanel.setVisible(!this.enPausa && s.phase === 'countdown');
         this.statusTitle.setText(String(Math.max(1, Math.ceil(s.countdown / 1000))));
-        this.statusText.setText('PREPÁRATE');
+        this.statusText.setText(t('game.prepare'));
         // Como en local, durante pausa, reconexión y cuenta atrás se
         // mantienen congelados el rastro, partículas y animación de arena.
         if (!playing) return;
@@ -353,6 +386,7 @@ export class OnlineGameScene extends GameScene {
     }
 
     destroy() {
+        super.destroy();
         this.lobby?.sendInput(0);
         this.lobby?.removeEventListener('matchchange', this.matchListener);
         this.lobby?.removeEventListener('change', this.roomListener);

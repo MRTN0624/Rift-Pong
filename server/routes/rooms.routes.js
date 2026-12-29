@@ -1,8 +1,7 @@
 const express = require('express');
 const { RoomError } = require('../services/RoomService.js');
 
-function validateEmptyBody(req, res, next) {
-    // De momento no hacen falta nombres de usuario ni otros datos.
+function validateBody(req, res, next, allowed = []) {
     const hasBody = Number(req.get('content-length') || 0) > 0 ||
         req.get('transfer-encoding') !== undefined;
 
@@ -13,18 +12,21 @@ function validateEmptyBody(req, res, next) {
     const body = req.body;
     if (body !== undefined &&
         (body === null || typeof body !== 'object' ||
-            Array.isArray(body) || Object.keys(body).length !== 0)) {
-        return next(new RoomError(400, 'INVALID_BODY', 'Envía un objeto JSON vacío o ningún cuerpo.'));
+            Array.isArray(body) || Object.keys(body).some(key => !allowed.includes(key)))) {
+        return next(new RoomError(400, 'INVALID_BODY', 'El cuerpo contiene campos no admitidos.'));
     }
 
     next();
 }
 
+const validateEmptyBody = (req, res, next) => validateBody(req, res, next);
+const validateNameBody = (req, res, next) => validateBody(req, res, next, ['name']);
+
 function createRoomsRouter(roomService) {
     const router = express.Router();
 
-    router.post('/', validateEmptyBody, (req, res) => {
-        const result = roomService.create();
+    router.post('/', validateNameBody, (req, res) => {
+        const result = roomService.create(req.body?.name);
         res.location('/api/rooms/' + result.room.code).status(201).json(result);
     });
 
@@ -32,8 +34,8 @@ function createRoomsRouter(roomService) {
         res.status(200).json({ room: roomService.get(req.params.code) });
     });
 
-    router.post('/:code/join', validateEmptyBody, (req, res) => {
-        res.status(200).json(roomService.join(req.params.code));
+    router.post('/:code/join', validateNameBody, (req, res) => {
+        res.status(200).json(roomService.join(req.params.code, req.body?.name));
     });
 
     router.delete('/:code/session', validateEmptyBody, (req, res) => {

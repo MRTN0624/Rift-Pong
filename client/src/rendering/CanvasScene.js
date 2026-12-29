@@ -17,7 +17,7 @@ class Node {
         if(this.kind==='graphics')for(const [method,args] of this.commands)g[method](...args);
         if(this.kind==='rectangle'){g.fillStyle(col,alpha*this.alpha);g.fillRect(-a/2,-b/2,a,b);}
         if(this.kind==='circle'){g.fillStyle(b,this.alpha);g.fillCircle(0,0,a);}
-        if(this.kind==='text'){c.globalAlpha=this.alpha;r.text(0,0,String(a),{size:parseFloat(b.fontSize),color:b.color,glow:this.glow,shadowColor:this.shadowColor,weight:b.fontStyle || "normal",letterSpacing:b.letterSpacing || 0,stroke:b.stroke,thickness:b.strokeThickness});}
+        if(this.kind==='text'){c.globalAlpha=this.alpha;r.text(0,0,String(a),{size:parseFloat(b.fontSize),color:b.color,glow:this.glow,shadowColor:this.shadowColor,weight:b.fontStyle || "normal",letterSpacing:b.letterSpacing || 0,stroke:b.stroke,thickness:b.strokeThickness,maxWidth:b.maxWidth||(this.parent?.children?.[0]?.kind==='rectangle'?this.parent.children[0].width-18:undefined)});}
         for(const n of this.children)n.draw(r);c.restore();
     }
     hit(p){if(!p||this.dead||!this.visible)return null;const local={x:(p.x-this.x)/this.scale,y:(p.y-this.y)/this.scale};for(const n of [...this.children].reverse()){const h=n.hit(local);if(h)return h;}if(this.input?.enabled&&this.kind==='rectangle'&&Math.abs(local.x)<=this.width/2&&Math.abs(local.y)<=this.height/2)return this;return null;}
@@ -28,5 +28,5 @@ export class CanvasScene {
     roots(){return this.nodes.filter(n=>!n.parent&&!n.dead).sort((a,b)=>a.depth-b.depth);}
     hit(p){for(const n of this.roots().reverse()){const h=n.hit(p);if(h)return h;}return null;}
     press(p){this.hit(p)?.handlers.pointerdown?.();}
-    frame(time,delta,pointer){if(delta>0)this.update(time,delta);if(this.scenes.current!==this)return;const h=this.hit(pointer);if(h!==this.hover){this.hover?.handlers.pointerout?.();h?.handlers.pointerover?.();this.hover=h;}this.renderer.canvas.style.cursor=h?.input.useHandCursor?'pointer':'default';this.renderer.begin();for(const n of this.roots())n.draw(this.renderer);this.nodes=this.nodes.filter(n=>!n.dead);}
+    frame(time,delta,pointer){if(delta>0)this.update(time,delta);if(this.scenes.current!==this)return;this.focusLayer?.sync();this.drawAccessibility?.();const h=this.hit(pointer);if(h!==this.hover){this.hover?.handlers.pointerout?.();h?.handlers.pointerover?.();this.hover=h;}this.renderer.canvas.style.cursor=h?.input.useHandCursor?'pointer':'default';this.renderer.begin();for(const n of this.roots())n.draw(this.renderer);this.nodes=this.nodes.filter(n=>!n.dead);}
 }

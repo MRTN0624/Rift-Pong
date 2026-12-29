@@ -1,16 +1,22 @@
+import { t, errorKey } from '../i18n/LanguageManager.mjs';
+import chatRules from '../../../shared/ChatRules.cjs';
+import playerNames from '../../../shared/PlayerNames.cjs';
+const { normalizeName, playerName, defaultName } = playerNames;
+const { HISTORY_LIMIT, REQUEST_ID, normalizeMessage } = chatRules;
+
 // Estado de la sala y recuperación de sesión. No depende de Canvas.
 const STORAGE_KEY = 'rift-pong-room-session-v1';
 const CODE_PATTERN = /^[A-HJ-NP-Z2-9]{6}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const END_MESSAGES = Object.freeze({
-    SESSION_REPLACED: 'Esta sesión se ha abierto en otra pestaña.',
-    HOST_LEFT: 'El anfitrión ha cerrado la sala.',
-    HOST_TIMEOUT: 'El anfitrión se ha desconectado. Sala cerrada.',
-    ROOM_EXPIRED: 'La sala ha caducado.',
-    ROOM_NOT_FOUND: 'La sala ya no existe o ha caducado.',
-    INVALID_SESSION: 'Tu plaza ya no está disponible.',
-    LEFT: 'Has abandonado la sala.',
-    INVALID_CODE: 'El código de sala ya no es válido.'
+    SESSION_REPLACED: 'end.SESSION_REPLACED',
+    HOST_LEFT: 'end.HOST_LEFT',
+    HOST_TIMEOUT: 'end.HOST_TIMEOUT',
+    ROOM_EXPIRED: 'end.ROOM_EXPIRED',
+    ROOM_NOT_FOUND: 'end.ROOM_NOT_FOUND',
+    INVALID_SESSION: 'end.INVALID_SESSION',
+    LEFT: 'end.LEFT',
+    INVALID_CODE: 'end.INVALID_CODE'
 });
 
 function validSession(session) {
@@ -24,7 +30,7 @@ function validRoom(room, session, player) {
         room.maxPlayers === 2 && Array.isArray(room.slots) &&
         room.slots.length === room.playerCount &&
         room.slots.length >= 1 && room.slots.length <= 2 &&
-        room.slots.every(item => item && [1, 2].includes(item.slot) && typeof item.connected === 'boolean') &&
+        room.slots.every(item => item && [1, 2].includes(item.slot) && typeof item.connected === 'boolean' && typeof item.name === 'string' && normalizeName(item.name) === item.name) &&
         new Set(room.slots.map(item => item.slot)).size === room.slots.length &&
         room.slots.some(item => item.slot === session.slot && item.connected) &&
         room.connectedCount === room.slots.filter(item => item.connected).length &&
@@ -32,9 +38,9 @@ function validRoom(room, session, player) {
 }
 
 const MATCH_NOTICES = {
-    PLAYER_LEFT: 'El otro jugador ha abandonado la partida.',
-    FINISHED: 'Partida finalizada. Podéis iniciar otra.',
-    NO_MATCH: 'La partida ya no está disponible.'
+    PLAYER_LEFT: 'match.PLAYER_LEFT',
+    FINISHED: 'match.FINISHED',
+    NO_MATCH: 'match.NO_MATCH'
 };
 
 function validMatch(value, session) {
@@ -71,6 +77,13 @@ function validMatch(value, session) {
         ));
 }
 
+function validChatMessage(message) {
+    return message && typeof message.id === 'string' && message.id.length <= 64 &&
+        [1, 2].includes(message.slot) && typeof message.name === 'string' && normalizeName(message.name) === message.name && typeof message.text === 'string' &&
+        normalizeMessage(message.text) === message.text &&
+        typeof message.sentAt === 'string' && Number.isFinite(Date.parse(message.sentAt));
+}
+
 export class LobbyClient extends EventTarget {
     constructor(network, api, { storage, attachTimeoutMs = 8000, retryBaseMs = 500 } = {}) {
         super();
@@ -82,9 +95,12 @@ export class LobbyClient extends EventTarget {
         this.session = null;
         this.room = null;
         this.match = null;
-        this.matchNotice = '';
+        this.matchNoticeKey = '';
+        this.chatMessages = [];
+        this.chatReady = false;
+        this.preferredName = '';
         this.state = 'idle';
-        this.notice = '';
+        this.noticeKey = '';
         this.retry = 0;
         this.timer = null;
         this.attachTimer = null;
@@ -94,6 +110,9 @@ export class LobbyClient extends EventTarget {
         this.network.addEventListener('close', event => this.onClose(event.detail));
         this.network.addEventListener('message', event => this.onMessage(event.detail));
     }
+
+    get notice() { return this.noticeKey ? t(this.noticeKey) : ''; }
+    get matchNotice() { return this.matchNoticeKey ? t(this.matchNoticeKey) : ''; }
 
     readSaved() {
         try {
@@ -134,7 +153,8 @@ export class LobbyClient extends EventTarget {
         this.session = { ...session };
         this.room = room;
         this.match = null;
-        this.matchNotice = '';
+        this.matchNoticeKey = '';
+        this.resetChat();
         this.retry = 0;
         this.persistent = this.persist();
         this.transition('connecting');
@@ -143,7 +163,7 @@ export class LobbyClient extends EventTarget {
 
     transition(state, notice = '') {
         this.state = state;
-        this.notice = notice;
+        this.noticeKey = notice;
         this.dispatchEvent(new Event('change'));
     }
 
@@ -180,6 +200,7 @@ export class LobbyClient extends EventTarget {
         if (!this.session || this.leaving || this.paused || this.timer !== null) return;
         clearTimeout(this.attachTimer);
         this.attachTimer = null;
+        this.chatReady = false;
         this.transition('reconnecting');
         const delay = Math.min(4000, this.retryBaseMs * 2 ** Math.min(this.retry++, 3));
         this.timer = setTimeout(() => {
@@ -195,7 +216,7 @@ export class LobbyClient extends EventTarget {
             return;
         }
         if (detail?.code === 4003) {
-            this.end(END_MESSAGES[detail.reason] ? detail.reason : 'INVALID_SESSION');
+            this.end(Object.hasOwn(END_MESSAGES, detail.reason) ? detail.reason : 'INVALID_SESSION');
             return;
         }
         this.scheduleReconnect();
@@ -207,26 +228,66 @@ export class LobbyClient extends EventTarget {
         if (message.type === 'room:state' && validRoom(payload?.room, this.session, payload?.player)) {
             this.clearTimers();
             this.room = payload.room;
+            const name = playerName(this.room, this.session.slot);
+            this.preferredName = name === defaultName(this.session.slot) ? '' : name;
             this.retry = 0;
             this.transition('connected');
+        } else if (message.type === 'chat:history' && payload?.code === this.session.code &&
+            Array.isArray(payload.messages) && payload.messages.length <= HISTORY_LIMIT &&
+            payload.messages.every(validChatMessage) &&
+            new Set(payload.messages.map(m => m.id)).size === payload.messages.length) {
+            this.chatMessages = payload.messages.slice();
+            this.chatReady = true;
+            this.dispatchEvent(new Event('chatchange'));
+        } else if (message.type === 'chat:message' && payload?.code === this.session.code &&
+            this.chatReady && validChatMessage(payload.message)) {
+            if (this.chatMessages.some(m => m.id === payload.message.id)) return;
+            this.chatMessages = [...this.chatMessages, payload.message].slice(-HISTORY_LIMIT);
+            this.dispatchEvent(new Event('chatchange'));
+        } else if (message.type === 'chat:ack' && typeof payload?.requestId === 'string' &&
+            REQUEST_ID.test(payload.requestId)) {
+            this.dispatchEvent(new CustomEvent('chatack', { detail: payload.requestId }));
+        } else if (message.type === 'chat:error' && typeof payload?.requestId === 'string' &&
+            REQUEST_ID.test(payload.requestId)) {
+            this.dispatchEvent(new CustomEvent('chaterror', { detail: {
+                requestId: payload.requestId,
+                message: t(errorKey(payload.code, 'chat.error')),
+                key: errorKey(payload.code, 'chat.error')
+            } }));
         } else if (message.type === 'match:state' && validMatch(payload, this.session)) {
             if (this.match?.id === payload.id && payload.sequence <= this.match.sequence) return;
-            if (this.match?.id !== payload.id) this.matchNotice = '';
+            if (this.match?.id !== payload.id) this.matchNoticeKey = '';
             this.match = payload;
             this.dispatchEvent(new CustomEvent('matchchange', { detail: payload }));
         } else if (message.type === 'match:ended') {
             if (!this.match || (payload?.reason !== 'NO_MATCH' && payload?.id !== this.match.id)) return;
             this.match = null;
-            this.matchNotice = MATCH_NOTICES[payload?.reason] || 'La partida ha terminado.';
+            this.matchNoticeKey = Object.hasOwn(MATCH_NOTICES, payload?.reason) ? MATCH_NOTICES[payload.reason] : 'match.unknown';
             this.dispatchEvent(new CustomEvent('matchchange', { detail: null }));
         } else if (message.type === 'match:error') {
-            this.matchNotice = typeof payload?.message === 'string' ? payload.message : 'Error de partida.';
+            this.matchNoticeKey = errorKey(payload?.code, 'match.error');
             this.dispatchEvent(new CustomEvent('matcherror', { detail: this.matchNotice }));
         } else if (message.type === 'room:ended') {
             this.end(payload?.reason);
-        } else if (message.type === 'room:error' && END_MESSAGES[payload?.code]) {
+        } else if (message.type === 'room:error' && Object.hasOwn(END_MESSAGES, payload?.code)) {
             this.end(payload.code);
         }
+    }
+
+    resetChat() {
+        this.chatMessages = [];
+        this.chatReady = false;
+        this.dispatchEvent(new Event('chatchange'));
+    }
+
+    canChat() {
+        return Boolean(this.session && this.state === 'connected' && this.room?.ready && this.chatReady);
+    }
+
+    sendChat(text, requestId) {
+        const clean = normalizeMessage(text);
+        return this.canChat() && clean !== null && typeof requestId === 'string' &&
+            REQUEST_ID.test(requestId) && this.network.send('chat:send', { text: clean, requestId });
     }
 
     startMatch() {
@@ -271,6 +332,7 @@ export class LobbyClient extends EventTarget {
     suspend() {
         if (!this.session) return;
         this.paused = true;
+        this.chatReady = false;
         this.clearTimers();
         this.network.disconnect();
     }
@@ -287,10 +349,11 @@ export class LobbyClient extends EventTarget {
         this.session = null;
         this.room = null;
         this.match = null;
-        this.matchNotice = '';
+        this.matchNoticeKey = '';
+        this.resetChat();
         this.clearSaved();
         this.network.disconnect();
-        this.transition('ended', END_MESSAGES[reason] || 'La sesión ya no está disponible.');
+        this.transition('ended', Object.hasOwn(END_MESSAGES, reason) ? END_MESSAGES[reason] : 'end.unknown');
     }
 
     async leave() {
@@ -303,7 +366,8 @@ export class LobbyClient extends EventTarget {
         this.session = null;
         this.room = null;
         this.match = null;
-        this.matchNotice = '';
+        this.matchNoticeKey = '';
+        this.resetChat();
         this.clearSaved();
         this.network.disconnect();
         let confirmed = false;
@@ -317,9 +381,9 @@ export class LobbyClient extends EventTarget {
             this.leaving = false;
         }
         this.transition('idle', confirmed
-            ? (slot === 1 ? 'Has cerrado la sala.' : 'Has abandonado la sala.')
-            : (slot === 1 ? 'Salida sin confirmar. La sala caducará automáticamente.' :
-                'Salida sin confirmar. Tu plaza caducará automáticamente.'));
+            ? (slot === 1 ? 'end.closed' : 'end.LEFT')
+            : (slot === 1 ? 'end.unconfirmedHost' :
+                'end.unconfirmedGuest'));
         return confirmed;
     }
 }

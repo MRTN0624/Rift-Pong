@@ -1,13 +1,19 @@
+import { KeyboardControls } from '../ui/KeyboardControls.mjs';
+import { t } from '../i18n/LanguageManager.mjs';
 const aleatorio = (min,max) => min + Math.random()*(max-min);
 const enteroAleatorio = (min,max) => Math.floor(aleatorio(min,max+1));
 
 export class MenuScene {
     constructor(renderer, scenes) { this.renderer=renderer; this.scenes=scenes; }
-    create() {
+    create(data = {}) {
         this.tiempoVisual=0;
         this.modal=null;
+        this.focusLayer = new KeyboardControls(this.renderer.canvas, this.scenes.input, () => {
+            if (this.modal) this.dismissModal();
+            else if (this.localMenu) this.mostrarMenuPrincipal(true);
+        });
         this.crearFondo();
-        this.mostrarMenuPrincipal();
+        if (data.localMenu) this.mostrarMenuLocal(); else this.mostrarMenuPrincipal();
     }
     crearFondo() {
         this.graficoCuadricula = this.renderer.graphics();
@@ -311,33 +317,60 @@ export class MenuScene {
     }
 
     update(time, delta) {
-        this.tiempoVisual += Math.min(delta, 50) / 1000;
+        const reduced = this.scenes.accessibility?.reducedMotion();
+        if (!reduced) this.tiempoVisual += Math.min(delta, 50) / 1000;
 
         this.dibujarCuadricula();
         this.dibujarGrieta();
         this.dibujarAnillos();
-        this.dibujarParticulas(delta);
+        if (!reduced) this.dibujarParticulas(delta);
         this.dibujarEsquinas();
     }
 
 
-    mostrarMenuPrincipal() {
-        this.subtitulo='SELECCIONA UN MODO DE JUEGO'; this.aviso=null; this.ySubtitulo=235;
-        this.botones=[this.crearBoton(290,'JUGAR LOCAL','#66E8A5',()=>this.mostrarMenuLocal()),this.crearBoton(365,'JUGAR ONLINE','#C86BFF',()=>this.mostrarMenuOnline()),this.crearBoton(440,'CONFIGURACIÓN','#00E5FF',()=>this.scenes.openTemporary('SettingsScene')),this.crearBoton(515,'SALIR','#FFB454',()=>this.salirJuego())];
+    mostrarMenuPrincipal(restoreLocal = false) {
+        this.localMenu = false;
+        this.subtitulo=t('menu.choose'); this.aviso=null; this.ySubtitulo=235;
+        this.botones=[this.crearBoton(290,t('menu.local'),'#66E8A5',()=>this.mostrarMenuLocal()),this.crearBoton(365,t('menu.online'),'#C86BFF',()=>this.mostrarMenuOnline()),this.crearBoton(440,t('button.settings'),'#8FAEFF',()=>this.scenes.openTemporary('SettingsScene')),this.crearBoton(515,t('button.exit'),'#FFB454',()=>this.salirJuego())];
+        this.rebuildControls(restoreLocal ? 'local' : null);
     }
     mostrarMenuLocal() {
-        this.ySubtitulo=280; this.subtitulo='MODO LOCAL'; this.aviso=null;
-        this.botones=[this.crearBoton(335,'1 JUGADOR','#66E8A5',()=>this.iniciarPartidaLocal(1)),this.crearBoton(410,'2 JUGADORES','#66E8A5',()=>this.iniciarPartidaLocal(2)),this.crearBoton(485,'VOLVER','#FFB454',()=>this.mostrarMenuPrincipal())];
+        this.localMenu = true;
+        this.ySubtitulo=280; this.subtitulo=t('menu.localMode'); this.aviso=null;
+        this.botones=[this.crearBoton(335,t('menu.one'),'#66E8A5',()=>this.iniciarPartidaLocal(1)),this.crearBoton(410,t('menu.two'),'#66E8A5',()=>this.iniciarPartidaLocal(2)),this.crearBoton(485,t('button.back'),'#FFB454',()=>this.mostrarMenuPrincipal(true))];
+        this.rebuildControls();
     }
+    rebuildControls(preferred = null) {
+        if (!this.focusLayer) return;
+        const hadFocus = !!this.focusLayer.focused();
+        this.focusLayer.clear();
+        const keys = this.localMenu ? ['one', 'two', 'back'] : ['local', 'online', 'settings', 'exit'];
+        this.botones.forEach((b, i) => this.focusLayer.addButton(keys[i], b, () => {
+            this.scenes.sound.play('click');
+            b.accion();
+        }, () => !this.modal));
+        this.focusLayer.add('modal', { label: () => (this.modal || '') + ' ' + t('button.dismiss'),
+            geometry: () => ({ x: 400, y: 300, width: 650, height: 180 }),
+            visible: () => !!this.modal, action: () => this.dismissModal() });
+        this.focusLayer.sync();
+        if (hadFocus && !this.focusLayer.focus(preferred)) this.focusLayer.focusFirst();
+    }
+    dismissModal() {
+        this.modal = null;
+        this.focusLayer?.sync();
+        this.focusLayer?.focus(this.localMenu ? 'back' : 'exit');
+    }
+    destroy() { this.focusLayer?.destroy(); }
+    onReturn() { this.mostrarMenuPrincipal(); }
     mostrarMenuOnline() {
         this.scenes.start('OnlineScene');
     }
     crearBoton(y,texto,color,accion) { return {y,texto,color,accion}; }
-    contiene(b,p) { return p && Math.abs(p.x-400)<=155 && Math.abs(p.y-b.y)<=29; }
+    contiene(b,p) { return p && Math.abs(p.x-(b.x ?? 400))<=(b.ancho ?? 310)/2 && Math.abs(p.y-b.y)<=(b.alto ?? 58)/2; }
     dibujarBoton(b,hover) {
-        const {y,texto,color}=b, ancho=310, alto=58, colorNeon=color;
+        const {x=400,y,texto,color,ancho=310,alto=58,tamanoTexto=22}=b, colorNeon=color;
         const c=this.renderer.ctx, marco=this.renderer.graphics();
-        c.save(); c.translate(400,y); if(hover)c.scale(1.035,1.035);
+        c.save(); c.translate(x,y); if(hover)c.scale(1.035,1.035);
         marco.fillStyle(hover?0x17223D:0x0D1225,hover?1:0.92);
         marco.fillRect(-ancho/2,-alto/2,ancho,alto);
             const izquierda = -ancho / 2;
@@ -423,12 +456,13 @@ export class MenuScene {
                 derecha, abajo - alturaEsquina
             );
 
-        this.renderer.text(0,0,texto,{size:22,color:hover?color:'#FFFFFF'});
+        this.renderer.text(0,0,texto,{size:tamanoTexto,color:hover?color:'#FFFFFF',maxWidth:(b.ancho??310)-24});
         c.restore();
     }
     frame(time,delta,pointer) {
         const r=this.renderer;
         r.begin(); this.update(time,delta);
+        this.focusLayer?.sync();
         r.text(400,105,'RIFT',{size:76,color:'#00E5FF',stroke:'#005A75',thickness:5,glow:22});
         r.text(400,180,'P O N G',{size:52,color:'#FF4F91',stroke:'#792044',thickness:4,glow:20});
         r.text(400,this.ySubtitulo,this.subtitulo,{size:20,color:'#D9DFFB'});
@@ -443,12 +477,13 @@ export class MenuScene {
         r.canvas.style.cursor=hover?'pointer':'default';
     }
     press(p) {
-        if(this.modal) { if(p.x>=75 && p.x<=725 && p.y>=210 && p.y<=390)this.modal=null; return; }
+        if(this.modal) { if(p.x>=75 && p.x<=725 && p.y>=210 && p.y<=390)this.dismissModal(); return; }
         const boton = this.botones.find(b=>this.contiene(b,p));
         if (boton) { this.scenes.sound.play('click'); boton.accion(); }
     }
     iniciarPartidaLocal(numeroJugadores) {
-        if(!this.scenes.start('GameScene',{modoJuego:'local',numeroJugadores})) this.modal='Partida local pendiente de migración.';
+        if(this.scenes.scenes?.has('LocalSetupScene')) { this.scenes.start('LocalSetupScene',{numeroJugadores}); return; }
+        if(!this.scenes.start('GameScene',{modoJuego:'local',numeroJugadores})) { this.modal=t('menu.unavailable'); this.focusLayer?.sync(); }
     }
-    salirJuego() { window.close(); this.modal='Puedes cerrar esta pestaña para salir.'; }
+    salirJuego() { window.close(); this.modal=t('menu.closeTab'); this.focusLayer?.sync(); }
 }

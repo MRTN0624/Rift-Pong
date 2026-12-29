@@ -1,5 +1,7 @@
+import { AccessibilityPreferences } from '../src/accessibility/Preferences.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { language } from '../src/i18n/LanguageManager.mjs';
 import { readFile } from 'node:fs/promises';
 import { PaddlePrediction } from '../src/network/PaddlePrediction.mjs';
 import { SnapshotInterpolator, interpolateBall } from '../src/network/SnapshotInterpolator.mjs';
@@ -7,7 +9,9 @@ import { SnapshotInterpolator, interpolateBall } from '../src/network/SnapshotIn
 // El frontend .js es ESM para Webpack; esta carga permite probar las clases
 // reales de las escenas en Node sin instalar un navegador o dependencias.
 const read = file => readFile(new URL(file, import.meta.url), 'utf8');
-const dataURL = source => 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
+const dataURL = source => 'data:text/javascript;base64,' + Buffer.from(source.replaceAll(
+    "'../i18n/LanguageManager.mjs'", JSON.stringify(new URL('../src/i18n/LanguageManager.mjs', import.meta.url).href)
+).replaceAll("'../ui/KeyboardControls.mjs'", JSON.stringify(new URL('../src/ui/KeyboardControls.mjs', import.meta.url).href)).replaceAll("'../accessibility/Preferences.mjs'", JSON.stringify(new URL('../src/accessibility/Preferences.mjs', import.meta.url).href)).replaceAll("'../accessibility/AccessibilityPanel.mjs'", JSON.stringify(new URL('../src/accessibility/AccessibilityPanel.mjs', import.meta.url).href)).replaceAll("'../rendering/PlayerLabels.mjs'", JSON.stringify(new URL('../src/rendering/PlayerLabels.mjs', import.meta.url).href))).toString('base64');
 const canvasURL = dataURL(await read('../src/rendering/CanvasScene.js'));
 const gameURL = dataURL((await read('../src/scenes/GameScene.js'))
     .replace("'../rendering/CanvasScene.js'", JSON.stringify(canvasURL))
@@ -15,8 +19,10 @@ const gameURL = dataURL((await read('../src/scenes/GameScene.js'))
     .replace("'../../../shared/PortalPhysics.cjs'", JSON.stringify(new URL('../../shared/PortalPhysics.cjs', import.meta.url).href))
     .replace("import modeloV4 from './RiftPongAI_v4_3.json';", 'const modeloV4 = ' + await read('../src/scenes/RiftPongAI_v4_3.json') + ';'));
 const { GameScene } = await import(gameURL);
+const labelsURL = JSON.stringify(new URL('../src/rendering/PlayerLabels.mjs', import.meta.url).href);
 const { OnlineGameScene } = await import(dataURL((await read('../src/scenes/OnlineGameScene.js'))
     .replace("'./GameScene.js'", JSON.stringify(gameURL))
+    .replace("'../rendering/PlayerLabels.mjs'", labelsURL)
     .replace("'../network/PaddlePrediction.mjs'", JSON.stringify(new URL('../src/network/PaddlePrediction.mjs', import.meta.url).href))
     .replace("'../network/SnapshotInterpolator.mjs'", JSON.stringify(new URL('../src/network/SnapshotInterpolator.mjs', import.meta.url).href))));
 const victoryURL = dataURL((await read('../src/scenes/VictoryScene.js'))
@@ -25,14 +31,22 @@ const { VictoryScene } = await import(victoryURL);
 const noticeURL = JSON.stringify(new URL('../src/rendering/NoticeFade.mjs', import.meta.url).href);
 const { OnlineResultScene } = await import(dataURL((await read('../src/scenes/OnlineResultScene.js'))
     .replace("'./VictoryScene.js'", JSON.stringify(victoryURL))
-    .replace("'../rendering/NoticeFade.mjs'", noticeURL)));
+    .replace("'../rendering/PlayerLabels.mjs'", labelsURL)
+    .replace("'../rendering/NoticeFade.mjs'", noticeURL)
+    .replace("'../rendering/PlayerLabels.mjs'", labelsURL)));
 const { SceneManager } = await import(dataURL(await read('../src/core/SceneManager.js')));
 const menuURL = dataURL(await read('../src/scenes/MenuScene.js'));
+const { MenuScene } = await import(menuURL);
 const { SettingsScene } = await import(dataURL((await read('../src/scenes/SettingsScene.js'))
     .replace("'./MenuScene.js'", JSON.stringify(menuURL))));
+const entryURL = dataURL((await read('../src/scenes/EntryScene.js'))
+    .replace("'./MenuScene.js'", JSON.stringify(menuURL)));
+const { LocalSetupScene } = await import(dataURL((await read('../src/scenes/LocalSetupScene.js'))
+    .replace("'./EntryScene.js'", JSON.stringify(entryURL))));
 const { OnlineScene } = await import(dataURL((await read('../src/scenes/OnlineScene.js'))
-    .replace("'./MenuScene.js'", JSON.stringify(menuURL))
-    .replace("'../rendering/NoticeFade.mjs'", noticeURL)));
+    .replace("'./EntryScene.js'", JSON.stringify(entryURL))
+    .replace("'../rendering/NoticeFade.mjs'", noticeURL)
+    .replace("'../rendering/PlayerLabels.mjs'", labelsURL)));
 
 function snapshot(phase = 'playing', change = {}) {
     return {
@@ -63,9 +77,10 @@ function setup(slot = 1, phase = 'playing') {
     manager.lobby = lobby;
     manager.sound = { play() {} };
     manager.settings = {
-        volume: 50, enabled: true,
+        volume: 50, enabled: true, chatEnabled: true,
         setVolume(value) { this.volume = Math.round(value); this.enabled = this.volume > 0; },
-        setEnabled(value) { this.enabled = value; }
+        setEnabled(value) { this.enabled = value; },
+        setChatEnabled(value) { this.chatEnabled = value; }
     };
     manager.register('GameScene', () => new GameScene(renderer, manager, input));
     manager.register('OnlineGameScene', () => new OnlineGameScene(renderer, manager, input));
@@ -397,7 +412,7 @@ test('Avisos online: la opacidad no altera el resto del dibujo', () => {
     assert.equal(ctx.globalAlpha, 1);
 });
 
-test('Invitaciones: confirmar copia, compartir o cancelar genera un aviso temporal', async () => {
+test('Invitaciones: compartir copia directamente y nunca abre el selector nativo', async () => {
     const scene = new OnlineScene({}, {});
     scene.live = { textContent: '' };
     scene.view = 'result';
@@ -409,9 +424,14 @@ test('Invitaciones: confirmar copia, compartir o cancelar genera un aviso tempor
     scene.finishSharing = () => scene.setBusy(false);
     const previousWindow = globalThis.window;
     const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-    globalThis.window = { location: { href: 'https://rift.example/' } };
+    globalThis.window = { location: { href: 'https://rift.example/?other=value#inicio' } };
     let copied;
-    const nav = { clipboard: { async writeText(value) { copied = value; } } };
+    let shareCalls = 0;
+    const nav = {
+        clipboard: { async writeText(value) { copied = value; } },
+        async share() { shareCalls++; },
+        canShare() { shareCalls++; return true; }
+    };
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: nav });
     const check = message => {
         assert.equal(scene.status, message);
@@ -427,14 +447,84 @@ test('Invitaciones: confirmar copia, compartir o cancelar genera un aviso tempor
         await scene.shareInvitation();
         assert.equal(copied, 'https://rift.example/?room=AAAAAA');
         check('Enlace copiado. Ya puedes enviarlo.');
-        nav.share = async () => {};
-        await scene.shareInvitation();
-        check('Invitación preparada para compartir.');
-        nav.share = async () => { throw Object.assign(new Error(), { name: 'AbortError' }); };
-        await scene.shareInvitation();
-        check('Se ha cancelado el envío.');
+        assert.equal(shareCalls, 0);
+        assert.equal(scene.view, 'result');
+        assert.equal(scene.busy, false);
     } finally {
         globalThis.window = previousWindow;
+        if (previousNavigator) Object.defineProperty(globalThis, 'navigator', previousNavigator);
+        else delete globalThis.navigator;
+    }
+});
+
+
+test('Invitaciones: copia automática alternativa en HTTP y aviso si el portapapeles está bloqueado', async () => {
+    const scene = new OnlineScene({}, {});
+    scene.live = { textContent: '' };
+    scene.view = 'result';
+    scene.lobby = {
+        session: { code: 'AAAAAA', slot: 1 }, state: 'connected', persistent: true,
+        room: { connectedCount: 1, playerCount: 1, ready: false }
+    };
+    scene.setBusy = busy => { scene.busy = busy; };
+    scene.finishSharing = () => scene.setBusy(false);
+    const previousWindow = globalThis.window;
+    const previousDocument = globalThis.document;
+    const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    globalThis.window = { location: { href: 'http://192.168.1.41:3000/' } };
+    let shareCalls = 0;
+    const nav = { async share() { shareCalls++; } };
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: nav });
+    const copied = [];
+    const manual = [];
+    let field;
+    let allowed = true;
+    globalThis.document = {
+        createElement(tag) {
+            assert.equal(tag, 'textarea');
+            field = {
+                style: {}, value: '', focus() {},
+                select() { this.selected = true; },
+                remove() { this.removed = true; }
+            };
+            return field;
+        },
+        body: { append(node) { assert.equal(node, field); } },
+        execCommand(command) {
+            assert.equal(command, 'copy');
+            assert(field.selected);
+            if (allowed) copied.push(field.value);
+            return allowed;
+        }
+    };
+    scene.showManualCopy = (value, kind) => manual.push({ value, kind });
+    try {
+        await scene.shareInvitation();
+        assert.equal(copied.at(-1), 'http://192.168.1.41:3000/?room=AAAAAA');
+        assert.equal(scene.status, 'Enlace copiado. Ya puedes enviarlo.');
+        assert(field.removed);
+        // API moderna rechazada: vuelve a intentar por el método alternativo.
+        nav.clipboard = { async writeText() { throw new Error('denied'); } };
+        await scene.shareInvitation();
+        assert.equal(copied.length, 2);
+        assert(field.removed);
+        // Ambos métodos bloqueados: aviso sin cambiar de vista ni abrir panel.
+        allowed = false;
+        await scene.shareInvitation();
+        assert.match(scene.status, /No se pudo copiar el enlace/);
+        assert.equal(scene.statusElapsed, 0);
+        assert.equal(scene.view, 'result');
+        assert.equal(scene.busy, false);
+        assert.equal(manual.length, 0);
+        assert.equal(shareCalls, 0);
+        assert(field.removed);
+        // El comportamiento habitual de COPIAR CÓDIGO se conserva.
+        await scene.copyRoomCode();
+        assert.deepEqual(manual, [{ value: 'AAAAAA', kind: 'código' }]);
+    } finally {
+        globalThis.window = previousWindow;
+        if (previousDocument === undefined) delete globalThis.document;
+        else globalThis.document = previousDocument;
         if (previousNavigator) Object.defineProperty(globalThis, 'navigator', previousNavigator);
         else delete globalThis.navigator;
     }
@@ -499,4 +589,578 @@ test('Resultado online: solo la invitación genérica a otra partida desaparece'
         if (previousDocument === undefined) delete globalThis.document;
         else globalThis.document = previousDocument;
     }
+});
+
+test('Alias: la escena envía el nombre elegido, permite vacío y rechaza el inválido', async () => {
+    const scene = new OnlineScene({}, {});
+    scene.live = { textContent: '' };
+    scene.nameInput = { value: '  Martín  ', focus() {} };
+    scene.scenes.rooms = {
+        createRoom: async name => name,
+        joinRoom: async (code, name) => [code, name],
+        normalizeCode: code => code
+    };
+    let sent;
+    scene.performRequest = async operation => { sent = await operation(); };
+    await scene.createRoom();
+    assert.equal(sent, 'Martín');
+    scene.nameInput.value = 'Lucía';
+    scene.codeInput = { value: 'AAAAAA' };
+    await scene.joinRoom();
+    assert.deepEqual(sent, ['AAAAAA', 'Lucía']);
+    scene.nameInput.value = '';
+    await scene.createRoom();
+    assert.equal(sent, undefined);
+    scene.nameInput.value = '<script>';
+    sent = 'no solicitado';
+    await scene.createRoom();
+    assert.equal(sent, 'no solicitado');
+    assert.match(scene.status, /Nombre/);
+});
+
+test('Alias: aparecen en los marcadores online sin modificar la escena local', () => {
+    const { manager, lobby } = setup(1);
+    lobby.room.slots = [{ slot: 1, name: 'Martín' }, { slot: 2, name: 'Lucía' }];
+    manager.start('OnlineGameScene');
+    const game = manager.current;
+    const labels = game.nodes.filter(n => n.kind === 'text').map(n => n.args[0]);
+    assert(labels.includes('Martín'));
+    assert(labels.includes('Lucía'));
+    assert(labels.some(label => label.startsWith('TÚ: Martín')));
+    manager.current.destroy();
+    const result = new OnlineResultScene({}, {});
+    result.lobby = lobby;
+    result.slot = 1;
+    result.won = true;
+    result.resultText = 'VICTORIA';
+    result.score = [10, 5];
+    result.tint = '#00E5FF';
+    result.createResult();
+    const resultLabels = result.nodes.filter(n => n.kind === 'text').map(n => n.args[0]);
+    assert(resultLabels.includes('Martín (tú)'));
+    assert(resultLabels.includes('Lucía'));
+});
+
+test('Chat: la sala de espera y Configuración usan el mismo estado local; Esc conserva la salida de sala', () => {
+    const { manager, lobby } = setup();
+    const oldDocument = globalThis.document;
+    const doc = { activeElement: null };
+    class Element extends EventTarget {
+        constructor() { super(); this.style = {}; this.attributes = {}; this.textContent = ''; this.children = []; }
+        setAttribute(name, value) { this.attributes[name] = value; }
+        append(node) { this.children.push(node); }
+        replaceChildren() { this.children = []; }
+        focus() { doc.activeElement = this; }
+        remove() { this.removed = true; }
+        matches() { return false; }
+    }
+    doc.createElement = () => new Element();
+    doc.body = new Element();
+    globalThis.document = doc;
+    const canvas = { style: {}, getBoundingClientRect: () => ({ left: 80, top: 0, width: 800, height: 600 }) };
+    const renderer = { canvas, graphics: () => ({}) };
+    const online = new OnlineScene(renderer, manager);
+    online.lobby = lobby;
+    online.view = 'result';
+    online.busy = false;
+    online.controls = [];
+    online.controlsLayer = new Element();
+    lobby.session = { code: 'AAAAAA', slot: 1 };
+    lobby.room = { playerCount: 1, ready: false };
+    let leaves = 0;
+    online.leaveRoom = () => leaves++;
+    try {
+        online.updateLobbyControls();
+        assert.equal(online.chatControl.element.attributes['aria-pressed'], 'true');
+        assert.equal(online.controls[0].button.texto, 'COMPARTIR ENLACE');
+        assert.equal(online.controls[1].button.texto, 'COPIAR CÓDIGO');
+        assert(online.contiene(online.chatControl.button, { x: 680, y: 445 }));
+        assert(!online.contiene(online.chatControl.button, { x: 400, y: 445 }));
+        online.chatControl.element.dispatchEvent(new Event('click'));
+        assert.equal(manager.settings.chatEnabled, false);
+        assert.equal(online.chatControl.element.attributes['aria-pressed'], 'false');
+        const settings = new SettingsScene(renderer, manager);
+        settings.create();
+        assert.equal(settings.chatToggle.texto, 'CHAT: DESACTIVADO');
+        assert.equal(settings.chatElement.attributes['aria-pressed'], 'false');
+        settings.chatElement.dispatchEvent(new Event('click'));
+        assert.equal(manager.settings.chatEnabled, true);
+        online.updateChatControl();
+        assert.equal(online.chatControl.button.texto, 'CHAT: ACTIVADO');
+        assert.equal(settings.chatElement.attributes['aria-pressed'], 'true');
+        assert.equal(manager.settings.volume, 50);
+        const esControl = settings.nativeControls.find(c => c.button.code === 'es').element;
+        const enControl = settings.nativeControls.find(c => c.button.code === 'en').element;
+        try {
+            assert.equal(esControl.attributes['aria-pressed'], 'true');
+            enControl.dispatchEvent(new Event('click'));
+            assert.equal(enControl.attributes['aria-pressed'], 'true');
+            assert.equal(esControl.attributes['aria-pressed'], 'false');
+            assert.equal(settings.chatElement.attributes['aria-label'], 'Show online chat');
+            assert.equal(settings.back.texto, 'BACK');
+            esControl.dispatchEvent(new Event('click'));
+            assert.equal(esControl.attributes['aria-pressed'], 'true');
+        } finally { language.setLanguage('es'); }
+        settings.destroy();
+        assert(settings.chatElement.removed);
+        for (const [slot, ready, connected] of [[1,true,true],[1,false,false],[2,true,true]]) {
+            lobby.session.slot = slot;
+            lobby.room = { playerCount: 2, ready };
+            lobby.state = connected ? 'connected' : 'reconnecting';
+            online.updateLobbyControls();
+            assert(online.chatControl);
+            assert.equal(online.chatControl.element.attributes['aria-pressed'], 'true');
+            assert.match(online.controls.at(-1).button.texto, /CERRAR SALA|ABANDONAR SALA/);
+            online.handleKey({ key: 'Escape', stopPropagation() {}, preventDefault() {} });
+        }
+        assert.equal(leaves, 3);
+    } finally {
+        if (oldDocument === undefined) delete globalThis.document;
+        else globalThis.document = oldDocument;
+    }
+});
+
+
+test('i18n: cambiar el idioma en Configuración traduce el menú y la pausa local sin reiniciar', () => {
+    const { manager } = setup();
+    manager.register('MenuScene', () => new MenuScene(manager.renderer, manager));
+    try {
+        manager.start('MenuScene');
+        const menu = manager.current;
+        assert.equal(menu.botones[0].texto, 'JUGAR LOCAL');
+        menu.botones[2].accion();
+        manager.current.langButtons[1].accion();
+        assert.equal(manager.current.back.texto, 'BACK');
+        assert.equal(manager.settings.volume, 50);
+        manager.closeTemporary();
+        assert.equal(manager.current, menu);
+        assert.equal(menu.botones[0].texto, 'PLAY LOCAL');
+        manager.start('GameScene', { numeroJugadores: 2 });
+        const game = manager.current;
+        game.puntos1 = 4;
+        game.pelota.x = 275;
+        game.alternarPausa();
+        manager.openTemporary('SettingsScene');
+        manager.current.langButtons[0].accion();
+        manager.closeTemporary();
+        assert.equal(manager.current, game);
+        assert.equal(game.puntos1, 4);
+        assert.equal(game.pelota.x, 275);
+        assert.equal(game.enPausa, true);
+        assert.equal(game.botonPausa.children.at(-1).args[0], 'PAUSA');
+        assert.equal(game.localPauseLabels.continuar.children.at(-1).args[0], 'CONTINUAR');
+    } finally { language.setLanguage('es'); }
+});
+
+test('i18n: pausa online congelada, nombres y panel de resultado en inglés', () => {
+    const { manager, lobby } = setup(1, 'paused');
+    lobby.room.slots = [{ slot: 1, name: 'Jugador 1' }, { slot: 2, name: 'Lucía' }];
+    try {
+        manager.start('OnlineGameScene');
+        const game = manager.current;
+        const before = [game.pala.y, game.pelota.x, game.puntos1, game.portales.length];
+        game.openSettings();
+        manager.current.langButtons[1].accion();
+        manager.closeTemporary();
+        assert.equal(manager.current, game);
+        assert.deepEqual([game.pala.y, game.pelota.x, game.puntos1, game.portales.length], before);
+        assert.equal(lobby.match.phase, 'paused');
+        assert.equal(game.pauseTitle.args[0], 'PAUSE');
+        assert.equal(game.continueButton.children.at(-1).args[0], 'CONTINUE');
+        assert.equal(game.pauseText.args[0], 'Lucía paused the match.');
+        assert.equal(game.playerLabels[0].args[0], 'Player 1');
+        assert.match(game.info.args[0], /^YOU: Player 1/);
+        game.destroy();
+        const result = new OnlineResultScene({}, {});
+        result.lobby = lobby; result.slot = 1; result.won = true;
+        result.resultText = 'VICTORY'; result.score = [10, 5]; result.tint = '#00E5FF';
+        result.createResult();
+        const labels = result.nodes.filter(n => n.kind === 'text').map(n => n.args[0]);
+        assert(labels.includes('MATCH FINISHED'));
+        assert(labels.includes('Player 1 (you)'));
+        assert(labels.includes('Lucía'));
+        const online = new OnlineScene({}, {});
+        online.lobby = { state: 'reconnecting' };
+        assert.equal(online.lobbyStatus(), 'Reconnecting to the server...');
+    } finally { language.setLanguage('es'); }
+});
+
+function keyboardHarness() {
+    const { manager, lobby, keys } = setup();
+    const previousDocument = globalThis.document;
+    const doc = { activeElement: null };
+    class Element extends EventTarget {
+        constructor() { super(); this.style = {}; this.children = []; this.attributes = {}; this.hidden = false; }
+        append(node) { this.children.push(node); node.parentNode = this; }
+        replaceChildren() { this.children = []; }
+        contains(node) { return this === node || this.children.some(child=>child.contains?.(node)); }
+        removeAttribute(name) { delete this.attributes[name]; }
+        remove() {
+            if (doc.activeElement === this) doc.activeElement = null;
+            if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(c => c !== this);
+        }
+        focus() { doc.activeElement = this; this.dispatchEvent(new Event('focus')); }
+        matches() { return doc.activeElement === this; }
+        setAttribute(name, value) { this.attributes[name] = value; }
+        getBoundingClientRect() { return { left: 80, top: 20, width: 800, height: 600 }; }
+    }
+    doc.createElement = () => new Element();
+    doc.body = new Element();
+    globalThis.document = doc;
+    const canvas = new Element();
+    manager.renderer.canvas = canvas;
+    const suppressed = new Set();
+    manager.input = {
+        releaseAll() { keys.clear(); },
+        suppressUntilRelease(code) { suppressed.add(code); keys.delete(code); }
+    };
+    manager.register('MenuScene', () => new MenuScene(manager.renderer, manager));
+    const key = (element, name, code, repeat = false) => {
+        const event = new Event('keydown', { cancelable: true });
+        Object.assign(event, { key: name, code, repeat });
+        element.dispatchEvent(event);
+        return event;
+    };
+    const control = (scene, id) => scene.focusLayer.items.find(i => i.key === id).element;
+    return { manager, lobby, doc, canvas, keys, suppressed, key, control,
+        restore() { manager.current?.destroy?.(); manager.suspended?.destroy?.();
+            if (previousDocument === undefined) delete globalThis.document; else globalThis.document = previousDocument; }
+    };
+}
+
+test('Teclado: menú y configuración restauran el foco, volumen y Tab conservan su función', () => {
+    const h = keyboardHarness();
+    try {
+        const { manager, doc, key, control, suppressed } = h;
+        manager.start('MenuScene');
+        const menu = manager.current;
+        assert.deepEqual(menu.focusLayer.items.filter(i => !i.element.hidden).map(i => i.key), ['local','online','settings','exit']);
+        control(menu, 'local').focus();
+        assert.equal(key(control(menu, 'local'), 'Tab', 'Tab').defaultPrevented, false);
+        assert.equal(key(control(menu, 'local'), 'Enter', 'Enter', true).defaultPrevented, true);
+        assert(suppressed.has('Enter'));
+        control(menu, 'local').dispatchEvent(new Event('click'));
+        assert.equal(doc.activeElement, control(menu, 'one'));
+        key(control(menu, 'one'), 'Escape', 'Escape');
+        assert.equal(doc.activeElement, control(menu, 'local'));
+        control(menu, 'settings').focus();
+        control(menu, 'settings').dispatchEvent(new Event('click'));
+        const settings = manager.current;
+        assert(menu.focusLayer.root.hidden);
+        assert.equal(doc.activeElement, control(settings, 'sound'));
+        const volume = control(settings, 'volume');
+        volume.focus();
+        key(volume, 'ArrowRight', 'ArrowRight');
+        assert.equal(manager.settings.volume, 55);
+        key(volume, 'ArrowLeft', 'ArrowLeft');
+        assert.equal(manager.settings.volume, 50);
+        key(volume, 'Escape', 'Escape');
+        assert.equal(manager.current, menu);
+        assert(!menu.focusLayer.root.hidden);
+        assert.equal(doc.activeElement, control(menu, 'settings'));
+        assert.equal(doc.body.children.length, 1);
+    } finally { h.restore(); }
+});
+
+test('Teclado: pausa local, acciones visibles y retorno seguro a la arena', () => {
+    const h = keyboardHarness();
+    try {
+        const { manager, canvas, doc, control, key } = h;
+        manager.start('GameScene', { numeroJugadores: 2 });
+        const game = manager.current;
+        assert.equal(canvas.tabIndex, 0);
+        assert(!control(game, 'pause').hidden);
+        assert(control(game, 'continue').hidden);
+        control(game, 'pause').focus();
+        control(game, 'pause').dispatchEvent(new Event('click'));
+        assert(game.enPausa);
+        assert.equal(canvas.tabIndex, -1);
+        assert(control(game, 'pause').hidden);
+        assert.equal(doc.activeElement, control(game, 'continue'));
+        control(game, 'settings').focus();
+        control(game, 'settings').dispatchEvent(new Event('click'));
+        assert(game.focusLayer.root.hidden);
+        key(control(manager.current, 'sound'), 'Escape', 'Escape');
+        assert.equal(doc.activeElement, control(game, 'settings'));
+        key(control(game, 'settings'), 'Escape', 'Escape');
+        assert(!game.enPausa);
+        assert.equal(doc.activeElement, canvas);
+        assert(control(game, 'settings').hidden);
+        assert.equal(canvas.tabIndex, 0);
+        manager.start('VictoryScene', { ganador: 'Jugador 1', puntuaciones: [10, 4] });
+        assert.equal(doc.activeElement, control(manager.current, 'again'));
+        assert.equal(doc.body.children.length, 1);
+    } finally { h.restore(); }
+});
+
+test('Teclado: pausa online no roba el foco del chat y una reanudación remota cierra configuración', () => {
+    const h = keyboardHarness();
+    try {
+        const { manager, lobby, canvas, doc, control } = h;
+        manager.start('OnlineGameScene');
+        const game = manager.current;
+        const chatField = doc.createElement('input');
+        chatField.focus();
+        const push = value => {
+            lobby.match = value;
+            lobby.dispatchEvent(new CustomEvent('matchchange', { detail: value }));
+        };
+        push(snapshot('paused'));
+        assert.equal(doc.activeElement, chatField);
+        assert(game.enPausa);
+        assert(control(game, 'pause').hidden);
+        assert(!control(game, 'continue').hidden);
+        control(game, 'settings').focus();
+        control(game, 'settings').dispatchEvent(new Event('click'));
+        assert.equal(manager.suspended, game);
+        push(snapshot('playing'));
+        assert.equal(manager.current, game);
+        assert.equal(doc.activeElement, canvas);
+        assert.equal(canvas.tabIndex, 0);
+        assert(control(game, 'settings').hidden);
+        assert(!control(game, 'pause').hidden);
+    } finally { h.restore(); }
+});
+
+test('Flechas: selección inicial sin Tab, navegación circular y volumen sin alterar las palas', async () => {
+    const { InputManager } = await import(dataURL(await read('../src/input/InputManager.js')));
+    const h = keyboardHarness();
+    try {
+        const { manager, doc, canvas, key, control } = h;
+        const input = new InputManager(canvas, () => {});
+        manager.input = input;
+        input.navigate = event => manager.navigate(event);
+        const up = () => window.dispatchEvent(Object.assign(new Event('keyup'), { code: 'ArrowDown' }));
+        manager.start('MenuScene');
+        const menu = manager.current;
+        assert.equal(doc.activeElement, null);
+        assert(key(window, 'ArrowDown', 'ArrowDown').defaultPrevented);
+        assert.equal(doc.activeElement, control(menu, 'local'));
+        assert(!input.isDown('ArrowDown'));
+        up();
+        key(control(menu,'local'), 'ArrowDown', 'ArrowDown');
+        assert.equal(doc.activeElement, control(menu, 'online'));
+        key(control(menu,'online'), 'ArrowDown', 'ArrowDown', true);
+        assert.equal(doc.activeElement, control(menu, 'online'));
+        key(control(menu,'online'), 'ArrowDown', 'ArrowDown');
+        assert.equal(doc.activeElement, control(menu, 'settings'));
+        key(control(menu,'settings'), 'ArrowDown', 'ArrowDown');
+        assert.equal(doc.activeElement, control(menu, 'exit'));
+        key(control(menu,'exit'), 'ArrowDown', 'ArrowDown');
+        assert.equal(doc.activeElement, control(menu, 'local'));
+        key(control(menu,'local'), 'ArrowUp', 'ArrowUp');
+        assert.equal(doc.activeElement, control(menu, 'exit'));
+        control(menu,'settings').focus();
+        control(menu,'settings').dispatchEvent(new Event('click'));
+        const settings = manager.current;
+        key(control(settings,'sound'), 'ArrowDown', 'ArrowDown');
+        assert.equal(doc.activeElement, control(settings, 'volume'));
+        key(control(settings,'volume'), 'ArrowRight', 'ArrowRight');
+        assert.equal(manager.settings.volume, 55);
+        key(control(settings,'volume'), 'ArrowDown', 'ArrowDown');
+        assert.equal(doc.activeElement, control(settings, 'chat'));
+        assert.equal(manager.settings.volume, 55);
+        key(control(settings,'chat'), 'ArrowUp', 'ArrowUp');
+        assert.equal(doc.activeElement, control(settings, 'volume'));
+        key(control(settings,'volume'), 'ArrowLeft', 'ArrowLeft');
+        assert.equal(manager.settings.volume, 50);
+    } finally { h.restore(); }
+});
+
+test('Flechas y Enter: la arena conserva sus teclas y el panel de pausa las interpreta sin repetir', async () => {
+    const { InputManager } = await import(dataURL(await read('../src/input/InputManager.js')));
+    const h = keyboardHarness();
+    try {
+        const { manager, doc, canvas, control, key } = h;
+        const input = new InputManager(canvas, () => {});
+        manager.input = input;
+        input.navigate = event => manager.navigate(event);
+        const release = code => window.dispatchEvent(Object.assign(new Event('keyup'), { code }));
+        manager.register('GameScene', () => new GameScene(manager.renderer, manager, input));
+        manager.start('GameScene', { numeroJugadores: 2 });
+        const game = manager.current;
+        canvas.focus();
+        key(window, 'ArrowDown', 'ArrowDown');
+        assert(input.isDown('ArrowDown'));
+        assert.equal(doc.activeElement, canvas);
+        key(window, 'Enter', 'Enter');
+        game.update(0, 0);
+        assert(game.enPausa);
+        assert.equal(doc.activeElement, control(game, 'continue'));
+        assert(!input.isDown('ArrowDown'));
+        // Las teclas mantenidas antes de pausar no activan ni cambian botones.
+        key(control(game,'continue'), 'ArrowDown', 'ArrowDown', true);
+        assert.equal(doc.activeElement, control(game, 'continue'));
+        assert(key(control(game,'continue'), 'Enter', 'Enter', true).defaultPrevented);
+        release('Enter'); release('ArrowDown');
+        key(control(game,'continue'), 'ArrowDown', 'ArrowDown');
+        assert.equal(doc.activeElement, control(game, 'restart'));
+        key(control(game,'restart'), 'ArrowDown', 'ArrowDown');
+        assert.equal(doc.activeElement, control(game, 'settings'));
+        key(control(game,'settings'), 'Escape', 'Escape');
+        assert(!game.enPausa);
+        assert.equal(doc.activeElement, canvas);
+        key(window, 'Escape', 'Escape', true);
+        assert(!input.isDown('Escape'));
+        release('Escape'); release('ArrowDown');
+        key(window, 'ArrowDown', 'ArrowDown');
+        assert(input.isDown('ArrowDown'));
+        assert.equal(doc.activeElement, canvas);
+    } finally { h.restore(); }
+});
+
+test('9.2: local individual acepta Enter y Esc, alias y controles alternativos',()=>{
+    const { manager, keys }=setup();
+    manager.accessibility=new AccessibilityPreferences();
+    manager.start('GameScene',{numeroJugadores:1,nombres:['Martín']});
+    const game=manager.current;
+    assert.equal(game.localLabels[0].args[0],'Martín');
+    assert.equal(game.localLabels[1].args[0],'IA');
+    keys.add('Enter');game.update(1,16);assert.equal(game.enPausa,true);
+    keys.delete('Enter');game.update(2,16);
+    keys.add('Escape');game.update(3,16);assert.equal(game.enPausa,false);
+    keys.clear();
+    manager.accessibility.set('motion','on');
+    game.crearParticulas(100,100,0xFFFFFF,10);
+    assert.equal(game.particulas.length,0);
+    game.puntos1=10;game.puntos2=5;game.comprobarVictoria();
+    assert.deepEqual(manager.current.nombres,['Martín']);
+    assert(manager.current.nodes.some(n=>n.kind==='text'&&n.args[0]==='Martín'));
+});
+test('9.2: remapeo local de dos jugadores y marcadores independientes',()=>{
+    const { manager, keys }=setup();
+    manager.accessibility=new AccessibilityPreferences();
+    const controls=structuredClone(manager.accessibility.keys);
+    controls.one.up=['KeyQ'];controls.two.down=['KeyM'];
+    assert(manager.accessibility.setKeys(controls));
+    manager.start('GameScene',{numeroJugadores:2,nombres:['Ada','Alan']});
+    const game=manager.current;
+    assert.deepEqual(game.localLabels.map(n=>n.args[0]),['Ada','Alan']);
+    const before=[game.pala.y,game.pala2.y];
+    keys.add('KeyQ');keys.add('KeyM');game.update(1,16);
+    assert(game.pala.y<before[0]);assert(game.pala2.y>before[1]);
+    game.puntos2=10;game.comprobarVictoria();
+    assert.deepEqual(manager.current.nombres,['Ada','Alan']);
+    assert(manager.current.nodes.some(n=>n.kind==='text'&&n.args[0]==='Alan'));
+});
+
+test('9.2: A/D ajustan volumen y navegan por filas; al desactivar letras las flechas siguen operativas',()=>{
+    const h=keyboardHarness();
+    try {
+        const {manager,key,control,doc,suppressed}=h;
+        manager.accessibility=new AccessibilityPreferences();
+        manager.input.accessibility=manager.accessibility;
+        manager.start('MenuScene');
+        control(manager.current,'settings').dispatchEvent(new Event('click'));
+        const settings=manager.current, volume=control(settings,'volume');
+        volume.focus();
+        assert(key(volume,'d','KeyD').defaultPrevented);
+        assert.equal(manager.settings.volume,55);
+        assert(key(volume,'A','KeyA').defaultPrevented);
+        assert.equal(manager.settings.volume,50);
+        assert(suppressed.has('KeyA') && suppressed.has('KeyD'));
+        manager.settings.setVolume(100);
+        settings.syncControls();
+        key(volume,'d','KeyD');assert.equal(manager.settings.volume,100);
+        const spanish=control(settings,'es'),english=control(settings,'en');
+        spanish.focus();key(spanish,'d','KeyD');assert.equal(doc.activeElement,english);
+        key(english,'ArrowLeft','ArrowLeft');assert.equal(doc.activeElement,spanish);
+        manager.accessibility.set('menuLetters',false);
+        volume.focus();
+        assert(!key(volume,'a','KeyA').defaultPrevented);assert.equal(manager.settings.volume,100);
+        key(volume,'ArrowLeft','ArrowLeft');assert.equal(manager.settings.volume,95);
+    } finally {h.restore();}
+});
+
+test('9.2: local individual, dos jugadores y online comparten el formulario y los alias se validan igual',()=>{
+    const h=keyboardHarness();
+    try {
+        const {manager,lobby,doc}=h;
+        manager.register('LocalSetupScene',()=>new LocalSetupScene(manager.renderer,manager));
+        manager.register('OnlineScene',()=>new OnlineScene(manager.renderer,manager));
+        let match;
+        manager.register('GameScene',()=>({ create(data){match=data;} }));
+        manager.start('LocalSetupScene',{numeroJugadores:1});
+        const solo=manager.current;
+        assert.equal(solo.fields.length,1);
+        assert.equal(doc.activeElement,solo.fields[0]);
+        assert.equal(solo.fields[0].placeholder,'TU NOMBRE (OPCIONAL)');
+        const geometry={...solo.fields[0].style};
+        solo.fields[0].value='<script>';
+        solo.startMatch();
+        assert.equal(manager.current,solo);
+        assert.equal(solo.fields[0].attributes['aria-invalid'],'true');
+        assert.equal(solo.status,'Nombre: hasta 16 letras, números, espacios, . _ o -.');
+        solo.fields[0].value=' Ada ';
+        solo.fields[0].dispatchEvent(new Event('input'));
+        assert.equal(solo.fields[0].attributes['aria-invalid'],undefined);
+        solo.startMatch();
+        assert.deepEqual(match,{modoJuego:'local',numeroJugadores:1,nombres:['Ada']});
+        manager.start('LocalSetupScene',{numeroJugadores:2});
+        const duo=manager.current;
+        assert.equal(duo.fields.length,2);
+        assert.equal(duo.fields[1].placeholder,'JUGADOR 2 (OPCIONAL)');
+        duo.onFieldEnter(duo.fields[0]);
+        assert.equal(doc.activeElement,duo.fields[1]);
+        duo.fields[0].value='David';duo.fields[1].value='';
+        duo.startMatch();
+        assert.deepEqual(match,{modoJuego:'local',numeroJugadores:2,nombres:['David',null]});
+        lobby.session=null;lobby.match=null;
+        manager.start('OnlineScene');
+        const online=manager.current;
+        assert.equal(online.nameInput.className,'rift-entry-field');
+        assert.deepEqual({...online.nameInput.style},geometry);
+        assert.equal(online.nameInput.placeholder,'TU NOMBRE (OPCIONAL)');
+        online.nameInput.value='<script>';assert.equal(online.chosenName(),null);
+        assert.equal(online.status,'Nombre: hasta 16 letras, números, espacios, . _ o -.');
+        assert.equal(online.nameInput.attributes['aria-invalid'],'true');
+    } finally {h.restore();}
+});
+test('9.2: los campos conservan escritura y flechas nativas; W/S navegan fuera de ellos',()=>{
+    const h=keyboardHarness();
+    try {
+        const {manager,lobby,doc,suppressed}=h;
+        manager.register('LocalSetupScene',()=>new LocalSetupScene(manager.renderer,manager));
+        manager.register('OnlineScene',()=>new OnlineScene(manager.renderer,manager));
+        const press=(scene,target,key,code=key,extra={})=>{
+            const event={target,key,code,...extra,stopPropagation(){this.stopped=true;},
+                preventDefault(){this.defaultPrevented=true;}};
+            scene.handleKey(event);assert(event.stopped);return !!event.defaultPrevented;
+        };
+        manager.start('LocalSetupScene',{numeroJugadores:2});
+        const local=manager.current;
+        const verify=(scene,field)=>{
+            field.focus();
+            for(const [key,code] of [['w','KeyW'],['a','KeyA'],['s','KeyS'],['d','KeyD'],['q','KeyQ'],['ArrowUp','ArrowUp'],['ArrowDown','ArrowDown'],['ArrowLeft','ArrowLeft'],['ArrowRight','ArrowRight'],[' ','Space'],['Backspace','Backspace']]){
+                assert(!press(scene,field,key,code,{repeat:key===' '}),key);
+                assert.equal(doc.activeElement,field);
+                assert(suppressed.has(code));
+            }
+            assert(!press(scene,field,'Tab','Tab',{shiftKey:true}));
+        };
+        verify(local,local.fields[0]);
+        assert(press(local,local.fields[0],'Enter'));
+        assert.equal(doc.activeElement,local.fields[1]);
+        local.controls[0].element.focus();
+        assert(press(local,local.controls[0].element,'s','KeyS'));
+        assert.equal(doc.activeElement,local.controls[1].element);
+        assert(press(local,local.controls[1].element,'w','KeyW'));
+        assert.equal(doc.activeElement,local.controls[0].element);
+        assert(press(local,local.controls[0].element,'Escape'));
+        assert(manager.current instanceof MenuScene);
+        lobby.session=null;lobby.match=null;
+        manager.start('OnlineScene');
+        const online=manager.current;
+        verify(online,online.nameInput);
+        online.showJoin();
+        verify(online,online.nameInput);verify(online,online.codeInput);
+        online.codeInput.value='';
+        assert(press(online,online.nameInput,'Enter'));
+        assert.equal(doc.activeElement,online.codeInput);
+        online.controls[0].element.focus();
+        assert(press(online,online.controls[0].element,'s','KeyS'));
+        assert.equal(doc.activeElement,online.controls[1].element);
+        // Preservar un Ctrl+A o Ctrl+C dentro del campo.
+        assert(!press(online,online.nameInput,'a','KeyA',{ctrlKey:true}));
+    } finally { h.restore(); }
 });

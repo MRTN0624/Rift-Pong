@@ -1,3 +1,6 @@
+import { localPlayerName,normalizeName,fitLabel } from '../rendering/PlayerLabels.mjs';
+import { KeyboardControls } from '../ui/KeyboardControls.mjs';
+import { t } from '../i18n/LanguageManager.mjs';
 import { CanvasScene } from '../rendering/CanvasScene.js';
 const between = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 const floatBetween = (min, max) => min + Math.random() * (max - min);
@@ -14,6 +17,7 @@ export class VictoryScene extends CanvasScene {
             ? data.puntuaciones.slice() : null;
         this.modoJuego = data.modoJuego ?? 'local';
         this.numeroJugadores = data.numeroJugadores ?? 2;
+        this.nombres = Array.isArray(data.nombres) ? data.nombres.slice(0,2).map(normalizeName) : undefined;
     }
 
     create(data = {}) {
@@ -39,25 +43,32 @@ export class VictoryScene extends CanvasScene {
         this.crearPanelVictoria();
 
         // Botones de navegación.        
-        this.crearBoton(
+        const again = this.crearBoton(
             400, 440,
-            'VOLVER A JUGAR',
+            t('button.playAgain'),
             '#66E8A5',
             () => {
                 this.scenes.start('GameScene', {
                     modoJuego: this.modoJuego,
-                    numeroJugadores: this.numeroJugadores
+                    numeroJugadores: this.numeroJugadores,
+                    ...(this.nombres ? { nombres:this.nombres } : {})
                 });
             }
         );
 
-        this.crearBoton(
+        const back = this.crearBoton(
             400, 525,
-            'VOLVER AL MENÚ',
+            t('button.menu'),
             '#FFB454',
             () => this.scenes.start('MenuScene')
         );
+        this.focusLayer = new KeyboardControls(this.renderer.canvas, this.input);
+        this.focusLayer.addNode('again', again);
+        this.focusLayer.addNode('back', back);
+        this.focusLayer.sync();
     }
+
+    destroy() { this.focusLayer?.destroy(); }
 
     // ==========================================
     // FONDO FUTURISTA
@@ -202,7 +213,7 @@ export class VictoryScene extends CanvasScene {
     crearEncabezado() {
         const titulo = this.add.text(
             400, 75,
-            'PARTIDA FINALIZADA',
+            t('result.finished'),
             {
                 fontFamily: 'Arial',
                 fontSize: '23px',
@@ -349,7 +360,7 @@ export class VictoryScene extends CanvasScene {
         // Etiqueta de resultado.
         this.add.text(
             cx, 214,
-            'VICTORIA',
+            t('result.win'),
             {
                 fontFamily: 'Arial',
                 fontSize: '19px',
@@ -360,12 +371,14 @@ export class VictoryScene extends CanvasScene {
         ).setDepth(5);
 
         // Nombre del ganador.
+        const nombreGanador = this.nombres ? localPlayerName(this.nombres,this.ganador==='Jugador 1'?1:2,this.numeroJugadores) : (this.numeroJugadores === 1 && this.ganador === 'Jugador 2' ? t('result.ai') : (this.ganador === 'Jugador 1' ? t('result.player1') : t('result.player2')));
         const ganador = this.add.text(
             cx, 260,
-            this.numeroJugadores === 1 && this.ganador === 'Jugador 2' ? 'IA' : this.ganador.toUpperCase(),
+            nombreGanador,
             {
                 fontFamily: 'Arial',
-                fontSize: '43px',
+                fontSize: fitLabel(this.renderer,nombreGanador,43,330)+'px',
+                maxWidth:390,
                 fontStyle: 'bold',
                 color: this.colorGanador
             }
@@ -380,15 +393,15 @@ export class VictoryScene extends CanvasScene {
         // Marcador final en el orden fijo de las palas.
         if (this.puntuaciones) {
             const texto = (x, y, value, size, tint) => this.add.text(x, y, value, {
-                fontFamily: 'Arial', fontSize: size + 'px', fontStyle: 'bold', color: tint
+                fontFamily: 'Arial', fontSize: size + 'px', maxWidth:120, fontStyle: 'bold', color: tint
             }).setResolution(2).setOrigin(0.5).setDepth(5);
             texto(cx - 65, 318, String(this.puntuaciones[0]), 34, '#00E5FF');
             texto(cx, 318, '–', 24, '#B6A6C5');
             texto(cx + 65, 318, String(this.puntuaciones[1]), 34, '#FF4F91');
-            texto(cx - 65, 352, this.numeroJugadores === 1 ? 'JUGADOR' : 'JUGADOR 1', 14, '#00E5FF');
-            texto(cx + 65, 352, this.numeroJugadores === 1 ? 'IA' : 'JUGADOR 2', 14, '#FF4F91');
+            texto(cx - 65, 352, this.nombres ? localPlayerName(this.nombres,1,this.numeroJugadores) : (this.numeroJugadores === 1 ? t('result.player') : t('result.player1')), this.nombres?fitLabel(this.renderer,localPlayerName(this.nombres,1,this.numeroJugadores),14,105):14, '#00E5FF');
+            texto(cx + 65, 352, this.nombres ? localPlayerName(this.nombres,2,this.numeroJugadores) : (this.numeroJugadores === 1 ? t('result.ai') : t('result.player2')), this.nombres?fitLabel(this.renderer,localPlayerName(this.nombres,2,this.numeroJugadores),14,105):14, '#FF4F91');
         } else {
-            this.add.text(cx, 340, 'Ganador de la partida', {
+            this.add.text(cx, 340, t('result.winner'), {
                 fontFamily: 'Arial', fontSize: '16px', color: '#B6A6C5'
             }).setDepth(5);
         }
@@ -560,9 +573,10 @@ export class VictoryScene extends CanvasScene {
     // ==========================================
 
     update(time, delta) {
-        this.tiempoVisual += Math.min(delta, 50) / 1000;
+        const reduced=this.scenes.accessibility?.reducedMotion();
+        if(!reduced)this.tiempoVisual += Math.min(delta, 50) / 1000;
 
         this.dibujarCuadricula();
-        this.dibujarParticulas(delta);
+        if(!reduced)this.dibujarParticulas(delta);
     }
 }
