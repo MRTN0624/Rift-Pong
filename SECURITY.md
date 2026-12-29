@@ -68,18 +68,18 @@ The Vercel Node.js function shares temporary room state through Redis. Atomic up
 
 The API and WebSocket share the public origin. `RIFT_ALLOWED_ORIGINS` accepts exact HTTPS origins without a trailing slash; by default the Vercel system domains are used. Do not configure `RIFT_API_ORIGIN` for this deployment. Do not trust proxy headers without verifying the infrastructure; `RIFT_TRUST_PROXY` accepts explicit IPs/CIDRs only. Global infrastructure protections and real-IP accounting remain to be verified.
 
-See [deployment](DEPLOYMENT.md). Pending: real Redis, HTTPS/WSS, origins, limits, CSP and connections across independent networks in production. Local validation is not a production audit.
+See [deployment](DEPLOYMENT.md). The public deployment has received an initial functional check. Extended verification of real Redis, HTTPS/WSS, origins, limits, CSP and connections across independent networks in production remains pending. Local validation is not a production audit.
 
 ## Test evidence
 
 - `npm run test:security`: 10 security tests (origins, preflight, limits, malformed JSON, frames, capacity, impersonation and credentials).
-- `npm test`: 131 passing tests; one real Redis test skipped.
+- `npm test`: 132 passing tests; one real Redis test skipped.
 - `npm run build`: successful build.
 - `npm audit`: zero vulnerability reports after a clean installation.
 - Local load with 50 rooms and 100 clients: all six concurrency tests passed.
 - Local Chromium with production bundle and CSP: room creation, WebSocket connection, literal chat rendering and match start.
 
-These are not an external audit or certification. Accounts, global moderation, multi-instance high availability, persistent storage and infrastructure-level DDoS protection are outside the currently verified scope. The initial README will be updated with deployment evidence during phases 10 and 11.
+These are not an external audit or certification. Accounts, global moderation, multi-instance high availability, persistent storage and infrastructure-level DDoS protection are outside the currently verified scope. The README and this guide are maintained alongside the code and will be updated with production evidence.
 
 ## References
 

@@ -4,6 +4,8 @@
 
 El frontend se compila con Webpack y se sirve desde `dist`. La función Node.js `api/rift.mjs` recibe REST y WebSocket bajo el mismo dominio. El almacenamiento temporal compartido utiliza Upstash Redis; no requiere mantener encendido el ordenador de desarrollo ni otro servidor propio.
 
+Aplicación pública: [https://rift-pong.vercel.app/](https://rift-pong.vercel.app/)
+
 ## Configuración
 
 1. Importar el repositorio de GitHub en Vercel, con el directorio raíz del repositorio y Framework Preset **Other**. Se usa Node.js 24.x.
@@ -24,4 +26,4 @@ El frontend se compila con Webpack y se sirve desde `dist`. La función Node.js 
 
 `npm test` incluye seis casos de coordinación entre instancias con un almacenamiento de prueba compartido. La prueba opcional con Redis real requiere un servicio de pruebas independiente; no apuntarla a la base de producción. Con una URL de pruebas configurada localmente en `RIFT_TEST_REDIS_URL`, ejecutar `npm run test:distributed`. No publicar el valor de esa variable. La simulación tiene un objetivo de 60 pasos/s; la difusión en Vercel agrupa los pasos hasta unas 30 instantáneas/s. La latencia real y las cuotas deben medirse en producción.
 
-El despliegue público, Redis real y las pruebas desde distintas redes aún no se han verificado.
+Despliegue público operativo con comprobación inicial de funcionamiento. Queda pendiente la prueba automatizada con Redis real en un entorno de pruebas independiente y la validación ampliada desde distintas redes.

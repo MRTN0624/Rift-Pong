@@ -2,17 +2,17 @@
 
 # Rift Pong
 
-## Project status
+**Real-time multiplayer full-stack web application.**
 
-🚧 **Rift Pong v1.0.0 — Under development (phase 10)**
+[**Open Rift Pong**](https://rift-pong.vercel.app/) · Desktop browsers only
 
-The application and Vercel backend adaptation are implemented. Live deployment validation with real Redis, testing across different networks and evaluation with real users remain pending. There is no stable release or verified public demo yet.
+> Deployed on Vercel · Active development · User evaluation planned
 
 ## Description
 
-Real-time multiplayer full-stack web application for desktop browsers, inspired by Pong mechanics and extended with portals that change the ball's trajectory. It includes single-player matches against AI, local two-player matches and online matches in independent rooms.
+Rift Pong is an interactive web application based on Pong mechanics and extended with portals that change the ball's trajectory. It includes single-player matches against AI, local two-player matches and online matches in independent private rooms.
 
-Software engineering portfolio project: the aim is to apply client-server architecture, REST APIs, WebSockets, state synchronization, concurrency, security, accessibility and internationalization in an interactive application.
+This project is part of my software development portfolio. Its purpose is to apply client-server architecture, REST APIs, WebSockets, concurrency, state synchronization, security, accessibility and internationalization in a deployed, web-accessible system.
 
 ## Features
 
@@ -29,6 +29,23 @@ Software engineering portfolio project: the aim is to apply client-server archit
 
 The frontend uses JavaScript, HTML, CSS, Canvas 2D and Webpack, without relying on a game engine. The backend uses Node.js, Express and the `ws` library. The REST API manages rooms and sessions; WebSocket carries real-time events and state through application-level JSON messages.
 
+### Online architecture
+
+```mermaid
+flowchart LR
+    A["Browser · Player 1"] <-->|"HTTPS / WSS"| V["Vercel · same origin"]
+    B["Browser · Player 2"] <-->|"HTTPS / WSS"| V
+    V --> F["Static frontend · Webpack"]
+    V <--> I1["Node.js function · instance A"]
+    V <--> I2["Node.js function · instance B"]
+    I1 <-->|"Atomic state / Pub-Sub"| R[("Upstash Redis")]
+    I2 <-->|"Atomic state / Pub-Sub"| R
+```
+
+This diagram represents logical separation: Vercel may handle both users on the same instance or different instances. Each socket stays on its own instance, while Redis coordinates shared state. Local modes run in the browser without depending on Redis or the API.
+
+### Repository structure
+
 | Directory | Responsibility |
 |---|---|
 | `client/public` | HTML, styles and interface containers |
@@ -43,6 +60,19 @@ The frontend uses JavaScript, HTML, CSS, Canvas 2D and Webpack, without relying 
 Online, the server calculates physics and results using a 60-step-per-second simulation; the client sends movement inputs and does not determine the score. The client interpolates received states and predicts its own paddle movement to reduce stuttering and perceived latency. In development, rooms, sessions and temporary history live in process memory using `Map` structures. On Vercel, Redis (Upstash) shares room state, sessions, match state and temporary history across instances; active sockets stay on the instance that accepted each connection.
 
 The deployment uses a Vercel Node.js function for REST and WebSocket on the same origin, atomic Redis operations and publish/subscribe, and session recovery for time-limited connections. Simulation targets 60 steps/s, batching updates to approximately 30 snapshots/s in production depending on latency and load. The initial limit is ten concurrent online rooms, configurable on the backend; it is not a capacity guarantee. See [deployment](DEPLOYMENT.md).
+
+### Engineering decisions
+
+| Decision | Rationale |
+|---|---|
+| Native JavaScript and Canvas 2D | Direct control of rendering, input and scenes; reduced engine coupling. |
+| REST + WebSocket | Separate room-management operations from continuous bidirectional communication. |
+| Authoritative server | Validate inputs and compute shared match state; clients do not determine results. |
+| Redis state with atomic operations | Coordinate Vercel instances and prevent two requests from reserving the same slot. |
+| Private two-player rooms | Reduce feature complexity while supporting concurrency across independent rooms. |
+| Session recovery | Allow reloads or temporary connection loss without creating a new room. |
+| No accounts or rankings | Focus on real-time communication and avoid unnecessary data retention. |
+| Desktop scope | Prioritize keyboard and mouse interaction and interface consistency. |
 
 ## REST API
 
@@ -141,17 +171,41 @@ The production build is generated in `dist`. GitHub Actions is configured to ins
 | 7 | Client-server separation and REST API and WebSocket foundations | Complete |
 | 8 | Rooms, invitations, synchronization, pause, rematch, chat, reconnection and concurrency tests (8.9) | Complete locally |
 | 9 | Internationalization (9.1), accessibility and usability (9.2), security (9.3), technical tests and fixes (9.4) | Implemented and validated locally |
-| 10 | Public deployment (10.1), different networks (10.2), real users (10.3) and fixes (10.4) | In progress |
-| 11 | Final technical documentation and first release | Pending |
+| 10.1 | Frontend and backend deployed on Vercel, with shared Redis | Deployed; initial check complete |
+| 10.2 | Independent-network tests and recovery under real conditions | Extended validation pending |
+| 10.3 | Accessibility and usability evaluation with real users | Pending |
+| 10.4 | Corrections based on user feedback | Pending |
+| 11 | Bilingual technical documentation and repository publication; ongoing maintenance | Initial documentation available |
 
 The first four phases are grouped as a historical stage rather than assigning retrospective titles to individual subphases. Phaser was removed to reduce coupling to a game engine and work directly with web technologies. Client-server communication uses a REST API for rooms and sessions, and WebSockets with JSON messages for real-time state synchronization and messaging.
 
 ## Validation and remaining work
 
-Local results on 2026-12-29: 131 passing automated tests, one real Redis integration test skipped because a test service was unavailable, successful production build, and zero vulnerabilities reported by `npm audit`. Load testing with 50 rooms and 100 clients passed all six concurrency cases. These results do not guarantee production capacity, absolute security or accessibility conformance.
+**Deployment:** the application is available on Vercel and an initial functional check has been completed. Repository publication does not imply a formal release.
 
-Pending: Vercel deployment and real Redis verification, HTTPS/WSS verification, tests across independent networks, evaluation with real users — including different accessibility needs — fixes and final documentation. The scope does not extend to mobile devices, tournaments or user accounts.
+**Local results on 2026-12-29:**
 
-## License and documentation
+| Check | Result |
+|---|---|
+| Automated tests | 132 passed, 0 failed; 1 optional real Redis test skipped |
+| Production build | Successful |
+| Phase 10.1 dependency audit | 0 vulnerabilities reported by `npm audit` |
+| Local concurrency | 50 rooms, 100 clients and 500 pings; six passing test cases |
+| Browser | Chromium: navigation, pause, local online match, chat and reconnection |
 
-All rights reserved. See [LICENSE](LICENSE), [changelog](CHANGELOG.md), [accessibility](ACCESSIBILITY.md) and [security](SECURITY.md). Third-party components retain their respective licenses.
+The automated real Redis test requires a separate testing service; it was not run against production Redis. Concurrency figures describe the local server and do not guarantee Vercel or Upstash capacity.
+
+Remaining work includes testing across independent networks, measuring production latency and resource usage, evaluating accessibility with real users and implementing resulting fixes. No WCAG conformance or absolute security is claimed. Development will continue through commits and updates to this documentation, without needing GitHub releases.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [Development history](CHANGELOG.md) | Project evolution by phase |
+| [Deployment](DEPLOYMENT.md) | Vercel, Redis, configuration and validation |
+| [Security](SECURITY.md) | Validation, credentials, limits and tests |
+| [Accessibility and usability](ACCESSIBILITY.md) | Controls, options, limitations and evaluation |
+
+## License
+
+All rights reserved. See [LICENSE](LICENSE). Third-party components retain their respective licenses.

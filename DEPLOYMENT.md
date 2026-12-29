@@ -4,6 +4,8 @@
 
 Webpack builds the frontend into `dist`. The `api/rift.mjs` Node.js function serves REST and WebSocket on the same public origin. Upstash Redis provides shared temporary state; no developer computer or separately managed server needs to remain powered on.
 
+Public application: [https://rift-pong.vercel.app/](https://rift-pong.vercel.app/)
+
 ## Configuration
 
 1. Import the GitHub repository into Vercel using the repository root and the **Other** framework preset. Use Node.js 24.x.
@@ -24,4 +26,4 @@ Webpack builds the frontend into `dist`. The `api/rift.mjs` Node.js function ser
 
 `npm test` includes six multi-instance cases using a shared test store. The optional real Redis test requires an independent test Redis service; do not point it at production. With a test URL configured locally in `RIFT_TEST_REDIS_URL`, run `npm run test:distributed`. Never publish the variable value. Simulation targets 60 steps/s; Vercel broadcasts batched steps at up to approximately 30 snapshots/s. Actual latency and quotas must be measured in production.
 
-Public deployment, real Redis and testing across different networks have not yet been verified.
+The public deployment is operational following an initial functional check. The automated real Redis test in a separate testing environment and extended cross-network validation remain pending.

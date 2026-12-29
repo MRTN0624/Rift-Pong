@@ -68,18 +68,18 @@ La función Node.js en Vercel comparte el estado temporal de las salas con Redis
 
 La API y WebSocket comparten el origen público. `RIFT_ALLOWED_ORIGINS` permite especificar orígenes HTTPS exactos sin barra final; por defecto se usan los dominios de sistema Vercel. No configurar `RIFT_API_ORIGIN` para este despliegue. No confiar en cabeceras de proxy sin verificar la infraestructura; la configuración `RIFT_TRUST_PROXY` solo admite IP/CIDR explícitos. Las reglas de protección global de infraestructura y contabilización por IP real están pendientes de validación.
 
-Consulta [despliegue](DESPLIEGUE.md). Pendiente: verificar Redis real, HTTPS/WSS, orígenes, límites, CSP y conexiones desde distintas redes en producción. La validación local no es una auditoría de producción.
+Consulta [despliegue](DESPLIEGUE.md). El despliegue público cuenta con una comprobación funcional inicial. Queda pendiente ampliar la verificación de Redis real, HTTPS/WSS, orígenes, límites, CSP y conexiones desde distintas redes en producción. La validación local no es una auditoría de producción.
 
 ## Evidencias de pruebas
 
 - `npm run test:security`: 10 pruebas de seguridad (orígenes, preflight, límites, JSON malformado, tramas, capacidad, suplantaciones y credenciales).
-- `npm test`: 131 pruebas superadas; una prueba con Redis real omitida.
+- `npm test`: 132 pruebas superadas; una prueba con Redis real omitida.
 - `npm run build`: compilación correcta.
 - `npm audit`: 0 avisos tras instalación limpia.
 - Carga local con 50 salas y 100 clientes: las 6 pruebas de concurrencia superadas.
 - Chromium local con bundle de producción y CSP: creación de sala, conexión WebSocket, chat mostrado literalmente e inicio de partida.
 
-No constituyen una auditoría externa ni una certificación. Quedan fuera del alcance los sistemas de cuentas, moderación global, alta disponibilidad multiinstancia, almacenamiento persistente y protección DDoS a nivel de infraestructura. La documentación inicial está en el README; se actualizará con las evidencias del despliegue en las fases 10 y 11.
+No constituyen una auditoría externa ni una certificación. Quedan fuera del alcance los sistemas de cuentas, moderación global, alta disponibilidad multiinstancia, almacenamiento persistente y protección DDoS a nivel de infraestructura. El README y esta guía se mantienen junto al código y se actualizarán con la evidencia de producción.
 
 ## Referencias
 

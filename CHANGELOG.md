@@ -2,9 +2,7 @@
 
 # Changelog
 
-## Unreleased — v1.0.0
-
-First public version in preparation. Development phases are internal milestones, not earlier releases.
+Development phases document the project’s evolution rather than published releases.
 
 ### Phases 1–4 — Prototype and migration
 
@@ -34,14 +32,21 @@ First public version in preparation. Development phases are internal milestones,
 - **9.3 — Security:** REST and WebSocket validation, action authorization, limits, origin policies, CSP, safe chat handling and dependency review.
 - **9.4 — Technical testing:** fixed the yellow focus outline when clicking outside buttons with the mouse; the keyboard navigation indicator remains. Local build and regression validation.
 
-### Phase 10 — Publication preparation
+### Phase 10 — Deployment and validation
 
 - Removed generated files and installed dependencies from the publication package; pinned Node.js 24, configured GitHub Actions, updated metadata and added initial bilingual documentation.
 - Node.js REST/WebSocket function for Vercel, shared Redis state, atomic room updates, connection recovery and multi-instance tests.
-- Remaining: verify deployment with real Redis, test across different networks and evaluate with real users.
+- **10.1:** application deployed on [Vercel](https://rift-pong.vercel.app/); initial functional check completed.
+- Global focus correction: no outer yellow Canvas frame, including after reconnection. Compact indicator when entering via Tab, and visible control focus.
+- **10.2–10.4:** extended cross-network tests, real-user evaluation and resulting fixes remain pending.
+
+### Phase 11 — Documentation and repository publication
+
+- Bilingual README linking directly to the live application, covering architecture, engineering decisions, features and development phases.
+- Deployment, security and accessibility guides; living documentation maintained with the code. A formal release is not required.
 
 ### Validation
 
-On 2026-12-29, 125 automated tests, a clean installation and a production build passed, with zero vulnerabilities reported by `npm audit`. All six concurrency tests with 50 rooms and 100 clients also passed locally. Production validation and accessibility evaluation with users remain pending.
+Local validation on 2026-12-29: 132 passing tests, no failures; one optional real Redis test skipped. Successful build and no vulnerabilities reported in the phase 10.1 dependency audit. All six concurrency tests with 50 rooms and 100 clients passed locally. Chromium verified disconnection and recovery of both players using the local server.
 
-The Vercel adaptation adds six passing tests and one optional real Redis test yet to run (131 passing in total).
+The public deployment has received an initial functional check. Extended production and user evaluation will continue to be documented.

@@ -2,17 +2,17 @@
 
 # Rift Pong
 
-## Estado del proyecto
+**Aplicación web full-stack multijugador en tiempo real.**
 
-🚧 **Rift Pong v1.0.0 — En desarrollo (fase 10)**
+[**Abrir Rift Pong**](https://rift-pong.vercel.app/) · Solo para navegadores de ordenador
 
-La aplicación y la adaptación del backend a Vercel están implementadas. La validación del despliegue con Redis real, las pruebas desde distintas redes y la evaluación con usuarios reales siguen pendientes. Todavía no hay una release estable ni una demostración pública verificada.
+> Desplegado en Vercel · Desarrollo activo · Validación con usuarios en preparación
 
 ## Descripción
 
-Aplicación web full-stack multijugador en tiempo real para navegadores de escritorio, inspirada en la mecánica de Pong y ampliada con portales que alteran la trayectoria de la pelota. Incluye partidas individuales contra una IA, partidas locales para dos personas y partidas online en salas independientes.
+Rift Pong es una aplicación web interactiva basada en la mecánica de Pong y ampliada con portales que alteran la trayectoria de la pelota. Incluye partidas individuales contra una IA, partidas locales para dos personas y partidas online en salas privadas e independientes.
 
-Proyecto de portfolio de ingeniería de software: el objetivo es aplicar arquitectura cliente-servidor, APIs REST, WebSockets, sincronización de estado, concurrencia, seguridad, accesibilidad e internacionalización en una aplicación interactiva.
+El proyecto forma parte de mi portfolio de desarrollo de software. Su propósito es aplicar arquitectura cliente-servidor, APIs REST, WebSockets, concurrencia, sincronización de estado, seguridad, accesibilidad e internacionalización en un sistema desplegado y accesible desde la web.
 
 ## Funcionalidades
 
@@ -29,6 +29,23 @@ Proyecto de portfolio de ingeniería de software: el objetivo es aplicar arquite
 
 El frontend utiliza JavaScript, HTML, CSS, Canvas 2D y Webpack, sin depender de un motor de videojuegos. El backend utiliza Node.js, Express y la biblioteca `ws`. La API REST gestiona las salas y las sesiones; WebSocket transmite los eventos y el estado en tiempo real mediante mensajes JSON de aplicación.
 
+### Arquitectura online
+
+```mermaid
+flowchart LR
+    A["Navegador · Jugador 1"] <-->|"HTTPS / WSS"| V["Vercel · mismo dominio"]
+    B["Navegador · Jugador 2"] <-->|"HTTPS / WSS"| V
+    V --> F["Frontend estático · Webpack"]
+    V <--> I1["Función Node.js · instancia A"]
+    V <--> I2["Función Node.js · instancia B"]
+    I1 <-->|"Estado atómico / Pub-Sub"| R[("Upstash Redis")]
+    I2 <-->|"Estado atómico / Pub-Sub"| R
+```
+
+El diagrama representa la separación lógica: Vercel puede atender a ambos usuarios en una misma instancia o en distintas. Cada socket se mantiene en su instancia y Redis coordina el estado compartido. El modo local se ejecuta en el navegador sin depender de Redis ni de la API.
+
+### Estructura del repositorio
+
 | Directorio | Responsabilidad |
 |---|---|
 | `client/public` | HTML, estilos y contenedores de interfaz |
@@ -43,6 +60,19 @@ El frontend utiliza JavaScript, HTML, CSS, Canvas 2D y Webpack, sin depender de 
 En online, el servidor calcula la física y los resultados con una simulación de 60 pasos por segundo; el cliente envía entradas de movimiento y no decide la puntuación. El cliente interpola estados recibidos y predice el movimiento de su pala para reducir tirones y latencia perceptible. En desarrollo, las salas, sesiones y el historial temporal viven en memoria mediante estructuras `Map`. En Vercel, Redis (Upstash) comparte el estado de cada sala, sesiones, partida e historial temporal entre instancias; los sockets activos permanecen en la instancia que aceptó cada conexión.
 
 El despliegue utiliza una función Node.js en Vercel con REST y WebSocket en el mismo origen, Redis con operaciones atómicas y publicación/suscripción, y recuperación de sesión para conexiones de vida limitada. La simulación tiene un objetivo de 60 pasos/s y se agrupan actualizaciones para emitir aproximadamente 30 instantáneas/s en producción según latencia y carga. El límite inicial es de diez salas online simultáneas, configurable en el backend; no constituye una garantía de capacidad. Consulta [despliegue](DESPLIEGUE.md).
+
+### Decisiones de ingeniería
+
+| Decisión | Motivo |
+|---|---|
+| JavaScript y Canvas 2D nativo | Control directo del renderizado, entrada y escenas; menor acoplamiento a un motor. |
+| REST + WebSocket | Separar las operaciones de gestión de salas de la comunicación bidireccional continua. |
+| Servidor autoritativo | Validar entradas y calcular un estado de partida común; el cliente no decide los resultados. |
+| Estado Redis con operaciones atómicas | Coordinar instancias de Vercel y evitar que dos peticiones ocupen una misma plaza. |
+| Salas privadas de dos jugadores | Reducir complejidad funcional sin renunciar a concurrencia entre salas independientes. |
+| Recuperación de sesión | Permitir que la recarga o una interrupción temporal no obliguen a crear una sala nueva. |
+| Sin cuentas ni rankings | Mantener el foco en la comunicación en tiempo real y evitar almacenar datos innecesarios. |
+| Alcance de escritorio | Priorizar la interacción con teclado y ratón y la coherencia de la interfaz. |
 
 ## API REST
 
@@ -141,17 +171,41 @@ La compilación de producción se genera en `dist`. GitHub Actions está configu
 | 7 | Separación cliente-servidor y base de API REST y WebSockets | Completada |
 | 8 | Salas, invitaciones, sincronización, pausa, revancha, chat, reconexión y pruebas de concurrencia (8.9) | Completada en local |
 | 9 | Internacionalización (9.1), accesibilidad y usabilidad (9.2), seguridad (9.3), pruebas técnicas y correcciones (9.4) | Implementada y validada en local |
-| 10 | Despliegue público (10.1), distintas redes (10.2), usuarios reales (10.3) y correcciones (10.4) | En curso |
-| 11 | Documentación técnica definitiva y primera release | Pendiente |
+| 10.1 | Despliegue del frontend y backend en Vercel, con Redis compartido | Desplegado; comprobación inicial realizada |
+| 10.2 | Pruebas desde redes independientes y recuperación en condiciones reales | Pendiente de validación ampliada |
+| 10.3 | Evaluación de accesibilidad y usabilidad con usuarios reales | Pendiente |
+| 10.4 | Correcciones a partir de las observaciones de los usuarios | Pendiente |
+| 11 | Documentación técnica bilingüe y publicación del repositorio; mantenimiento continuo | Documentación inicial disponible |
 
 Las primeras cuatro fases se agrupan como etapa histórica, sin asignar nombres retrospectivos a cada subfase. Se descartó mantener Phaser para reducir el acoplamiento a un motor y trabajar directamente con tecnologías web. La comunicación cliente-servidor utiliza una API REST para gestionar salas y sesiones, y WebSockets con mensajes JSON para sincronizar estados y transmitir mensajes en tiempo real.
 
 ## Validación y trabajo pendiente
 
-Resultados locales del 29/12/2026: 131 pruebas automatizadas superadas, una prueba de integración con Redis real omitida por falta de un servicio de prueba, compilación de producción correcta y cero vulnerabilidades detectadas por `npm audit`. Las pruebas de carga con 50 salas y 100 clientes han superado los seis casos de concurrencia. Estos resultados no constituyen una garantía de capacidad de producción, seguridad absoluta o conformidad de accesibilidad.
+**Despliegue:** la aplicación está accesible en Vercel y se ha realizado una comprobación inicial de funcionamiento. La publicación del repositorio no implica una release formal.
 
-Pendientes: verificación del despliegue en Vercel y de Redis real, HTTPS/WSS, pruebas desde redes independientes, evaluación con usuarios reales —incluidas distintas necesidades de accesibilidad—, correcciones y documentación definitiva. No se amplía el alcance a móviles, torneos ni cuentas de usuario.
+**Resultados locales del 29/12/2026:**
 
-## Licencia y documentación
+| Comprobación | Resultado |
+|---|---|
+| Pruebas automatizadas | 132 superadas, 0 fallidas; 1 prueba opcional con Redis real omitida |
+| Compilación de producción | Correcta |
+| Auditoría de dependencias de la fase 10.1 | 0 vulnerabilidades detectadas por `npm audit` |
+| Concurrencia local | 50 salas, 100 clientes y 500 pings, con seis casos de prueba superados |
+| Navegador | Chromium: navegación, pausa, partida online local, chat y recuperación de conexión |
 
-Todos los derechos reservados. Consulta [LICENSE](LICENSE), [historial de cambios](CHANGELOG.es.md), [accesibilidad](ACCESIBILIDAD.md) y [seguridad](SEGURIDAD.md). Los componentes de terceros conservan sus licencias.
+La prueba automatizada con Redis real requiere un servicio de pruebas independiente; no se ejecutó contra la base de producción. Las cifras de concurrencia corresponden al servidor local y no constituyen una garantía de capacidad de Vercel o Upstash.
+
+Quedan por ampliar las pruebas desde distintas redes, medir la latencia y el consumo de recursos en producción, evaluar la accesibilidad con usuarios reales y aplicar las correcciones resultantes. No se afirma una conformidad WCAG ni seguridad absoluta. El desarrollo continuará mediante commits y actualizaciones de esta documentación, sin necesidad de crear releases en GitHub.
+
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| [Historial de desarrollo](CHANGELOG.es.md) | Evolución del proyecto por fases |
+| [Despliegue](DESPLIEGUE.md) | Vercel, Redis, configuración y validación |
+| [Seguridad](SEGURIDAD.md) | Validaciones, credenciales, límites y pruebas |
+| [Accesibilidad y usabilidad](ACCESIBILIDAD.md) | Controles, opciones, limitaciones y evaluación |
+
+## Licencia
+
+Todos los derechos reservados. Consulta [LICENSE](LICENSE). Los componentes de terceros conservan sus licencias.

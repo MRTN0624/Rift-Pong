@@ -2,9 +2,7 @@
 
 # Historial de cambios
 
-## Unreleased — v1.0.0
-
-Primera versión pública en preparación. Las fases de desarrollo son hitos internos; no representan releases anteriores.
+Las fases documentan la evolución del proyecto, no versiones publicadas como releases.
 
 ### Fases 1–4 — Prototipo y migración
 
@@ -34,14 +32,21 @@ Primera versión pública en preparación. Las fases de desarrollo son hitos int
 - **9.3 — Seguridad:** validación de REST y WebSocket, autorización de acciones, límites, políticas de origen, CSP, tratamiento seguro del chat y revisión de dependencias.
 - **9.4 — Pruebas técnicas:** corrección del foco amarillo al pulsar con ratón fuera de los botones; se conserva el indicador para navegación por teclado. Validación local de compilación y regresiones.
 
-### Fase 10 — Preparación de la publicación
+### Fase 10 — Despliegue y validación
 
 - Repositorio depurado de archivos generados y dependencias instaladas; Node.js 24 fijado, GitHub Actions configurado, metadatos actualizados y documentación bilingüe inicial.
 - Función Node.js para REST/WebSocket en Vercel, estado compartido en Redis, actualización atómica de salas, recuperación de conexión y pruebas multiinstancia.
-- Pendientes de completar: validación del despliegue con Redis real, pruebas desde distintas redes y evaluación con usuarios reales.
+- **10.1:** aplicación desplegada en [Vercel](https://rift-pong.vercel.app/); comprobación inicial de funcionamiento.
+- Corrección global del foco: el Canvas no muestra un marco amarillo exterior, tampoco al reconectar. Indicador compacto al entrar con Tab y foco visible en controles.
+- **10.2–10.4:** quedan pendientes pruebas ampliadas desde distintas redes, evaluación con usuarios reales y correcciones derivadas.
+
+### Fase 11 — Documentación y publicación del repositorio
+
+- README bilingüe con acceso directo a la aplicación, arquitectura, decisiones técnicas, funcionalidades y evolución por fases.
+- Guías de despliegue, seguridad y accesibilidad; documentación viva mantenida junto al código. No se exige una release formal.
 
 ### Validación
 
-El 29/12/2026 se verificaron 125 pruebas automatizadas superadas, instalación limpia y compilación de producción correctas, y cero vulnerabilidades detectadas por `npm audit`. Las seis pruebas de concurrencia con 50 salas y 100 clientes también se superaron en local. La validación en producción y la evaluación de accesibilidad con usuarios siguen pendientes.
+Validación local del 29/12/2026: 132 pruebas superadas y ninguna fallida; una prueba opcional con Redis real omitida. Compilación correcta y auditoría de dependencias de la fase 10.1 sin vulnerabilidades detectadas. Las seis pruebas de concurrencia con 50 salas y 100 clientes se superaron en local. Chromium comprobó desconexión y recuperación de ambos jugadores con el servidor local.
 
-La adaptación Vercel añade seis pruebas superadas y una prueba opcional con Redis real pendiente de ejecución (131 superadas en total).
+El despliegue público cuenta con una comprobación funcional inicial. La evaluación ampliada en producción y con usuarios seguirá documentándose.
