@@ -21,10 +21,18 @@
             --arena-width: max(0px, min(calc(100vw - 336px), calc(var(--viewport-height) * 4 / 3)));
         }
         canvas { display: block; grid-column: 2; grid-row: 1; width: 100%; height: auto; aspect-ratio: 4 / 3; min-width: 0; }
-        canvas:focus { outline: none; }
-        /* El fondo de los menús no es un destino de navegación. La arena
-           conserva el indicador de foco cuando se accede con teclado. */
-        canvas[tabindex="0"]:focus-visible:not(.rift-pointer-focus) { outline: 2px solid #FFE066; outline-offset: -3px; }
+        /* El Canvas es una superficie de interacción, nunca un botón.
+           No dibujar el marco de foco en ninguna escena, ni al recuperar una sesión. */
+        #rift-pong:focus, #rift-pong:focus-visible { outline: none; }
+        /* Solo al entrar explícitamente con Tab, señalar el foco de arena sin rodear la pantalla. */
+        #rift-arena-focus {
+            display: none; grid-column: 2; grid-row: 1; align-self: end; justify-self: start;
+            margin: 8px; padding: 5px 8px; z-index: 11; pointer-events: none;
+            border: 1px solid #8FAEFF; background: #0D1225; color: #D9DFFB;
+            font: bold calc(12px * var(--rift-text-scale, 1)) Arial, sans-serif;
+        }
+        #rift-pong[tabindex="0"].rift-tab-focus:focus + #rift-arena-focus { display: block; }
+        [data-high-contrast="true"] #rift-arena-focus { color: white; background: black; border-color: white; }
         .rift-ui-overlay[hidden], .rift-ui-overlay [hidden] { display: none !important; }
         .rift-canvas-control { appearance: none; box-sizing: border-box; background: transparent; color: transparent; border: 0; padding: 0; margin: 0; border-radius: 0; }
         .rift-canvas-range::-webkit-slider-thumb { appearance: none; background: transparent; }
@@ -91,6 +99,7 @@
                 grid-template-columns: minmax(0, 1fr) 168px;
                 align-items: center;
             }
+            #rift-layout[data-chat="open"] #rift-arena-focus { grid-column: 1; }
             #rift-layout[data-chat="open"] canvas {
                 grid-column: 1;
                 width: min(100%, calc(var(--viewport-height) * 4 / 3));
@@ -174,6 +183,7 @@
 <body>
     <main id="rift-layout">
         <canvas id="rift-pong" width="1600" height="1200" tabindex="-1" aria-label="Rift Pong">Tu navegador no admite Canvas.</canvas>
+        <span id="rift-arena-focus" aria-hidden="true"></span>
         <aside id="rift-chat" aria-labelledby="chat-title" data-rift-chat hidden>
             <div class="chat-shell">
                 <header class="chat-header">

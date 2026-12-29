@@ -77,6 +77,7 @@ export class SceneManager {
         // La arena en marcha es un destino de Tab para volver desde el chat o Pausa.
         const tabIndex = this.current?.botonPausa && !this.current.enPausa ? 0 : -1;
         if (this.renderer.canvas.tabIndex !== tabIndex) this.renderer.canvas.tabIndex = tabIndex;
+        if (tabIndex < 0) this.renderer.canvas.classList?.remove('rift-tab-focus');
     }
     update(time, delta, pointer) { this.current?.frame(time, delta, pointer); }
     press(pointer) { this.current?.press?.(pointer); }

@@ -1164,3 +1164,45 @@ test('9.2: los campos conservan escritura y flechas nativas; W/S navegan fuera d
         assert(!press(online,online.nameInput,'a','KeyA',{ctrlKey:true}));
     } finally { h.restore(); }
 });
+
+
+test('Foco de arena global: solo Tab explícito activa el indicador; clic, pausa y reconexión no dejan marco', async () => {
+    const { InputManager } = await import(dataURL(await read('../src/input/InputManager.js')));
+    const h = keyboardHarness();
+    try {
+        const { manager, lobby, canvas, key } = h;
+        const classes = new Set();
+        canvas.classList = { add: name => classes.add(name), remove: name => classes.delete(name) };
+        const input = new InputManager(canvas, () => {});
+        manager.input = input;
+        input.navigate = event => manager.navigate(event);
+        manager.register('OnlineGameScene', () => new OnlineGameScene(manager.renderer, manager, input));
+        manager.start('OnlineGameScene');
+        assert.equal(canvas.tabIndex, 0);
+        canvas.focus();
+        assert(!classes.has('rift-tab-focus'));
+        key(window, 'w', 'KeyW');
+        canvas.focus();
+        assert(!classes.has('rift-tab-focus'));
+        key(window, 'Tab', 'Tab');
+        canvas.focus();
+        assert(classes.has('rift-tab-focus'));
+        canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { button: 0, clientX: 100, clientY: 100 }));
+        assert(!classes.has('rift-tab-focus'));
+        key(window, 'Tab', 'Tab');
+        canvas.focus();
+        assert(classes.has('rift-tab-focus'));
+        lobby.state = 'reconnecting';
+        lobby.dispatchEvent(new Event('change'));
+        assert.equal(canvas.tabIndex, -1);
+        assert(!classes.has('rift-tab-focus'));
+        lobby.state = 'connected';
+        lobby.dispatchEvent(new Event('change'));
+        assert.equal(canvas.tabIndex, 0);
+        assert(!classes.has('rift-tab-focus'));
+        const html = await read('../public/index.html');
+        assert.match(html, /#rift-pong:focus, #rift-pong:focus-visible\s*\{\s*outline: none;/);
+        assert.match(html, /#rift-pong\[tabindex="0"\]\.rift-tab-focus:focus \+ #rift-arena-focus/);
+        assert.doesNotMatch(html, /canvas\[tabindex="0"\]:focus-visible/);
+    } finally { h.restore(); }
+});

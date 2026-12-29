@@ -24,6 +24,10 @@ let languageStorage;
 try { languageStorage = window.localStorage; } catch {}
 language.initialize({ storage: languageStorage, browserLanguage: navigator.language, doc: document });
 const canvas=document.getElementById('rift-pong');
+const arenaFocus=document.getElementById('rift-arena-focus');
+const localizeArenaFocus=()=>{ arenaFocus.textContent=language.t('access.arenaFocus'); };
+localizeArenaFocus();
+language.addEventListener('change',localizeArenaFocus);
 const renderer=new Renderer(canvas);
 const scenes=new SceneManager(renderer);
 // Sin configuración se conserva el proxy local del mismo origen.

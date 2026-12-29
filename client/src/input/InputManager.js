@@ -6,14 +6,26 @@ export class InputManager {
             const r = canvas.getBoundingClientRect();
             return {x:(e.clientX-r.left)*800/r.width, y:(e.clientY-r.top)*600/r.height};
         };
+        // El indicador visual pertenece a la navegación explícita con Tab.
+        // Un foco programático (pausa, cambio de escena, reconexión) no lo activa.
+        let tabPending = false;
+        const clearArenaFocus = () => {
+            tabPending = false;
+            canvas.classList?.remove('rift-tab-focus');
+        };
+        canvas.addEventListener('focus', () => {
+            if (tabPending && canvas.tabIndex === 0) canvas.classList?.add('rift-tab-focus');
+            else canvas.classList?.remove('rift-tab-focus');
+            tabPending = false;
+        });
+        canvas.addEventListener('blur', clearArenaFocus);
+        window.addEventListener('pointerdown', clearArenaFocus, true);
         canvas.addEventListener('pointermove', e => { this.pointer = position(e); });
         canvas.addEventListener('pointerleave', () => { this.pointer = null; });
         canvas.addEventListener('pointercancel', () => { this.pointer = null; });
         canvas.addEventListener('pointerdown', e => {
             if (e.button !== 0) return;
-            // El foco del Canvas por clic recupera el control de la partida,
-            // pero no debe pintar un contorno de navegación por teclado.
-            canvas.classList?.add('rift-pointer-focus');
+            clearArenaFocus();
             canvas.focus?.({ preventScroll: true });
             this.pointer = position(e); onPress(this.pointer);
         });
@@ -24,8 +36,8 @@ export class InputManager {
         // En captura: también al tabular desde controles que gestionan
         // y detienen sus propios eventos de teclado.
         window.addEventListener('keydown', e => {
-            if (!e.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey)
-                canvas.classList?.remove('rift-pointer-focus');
+            tabPending = (e.key === 'Tab' || e.code === 'Tab') &&
+                !e.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey;
         }, true);
         window.addEventListener('keydown', e => {
             if (e.target?.closest?.('button, input, textarea, select, [contenteditable=true], [data-rift-chat]')) return;
@@ -42,10 +54,12 @@ export class InputManager {
             }
         });
         window.addEventListener('keyup', e => {
+            if (e.key === 'Tab' || e.code === 'Tab') tabPending = false;
             this.keys.delete(e.code);
             this.suppressed.delete(e.code);
         });
         window.addEventListener('blur', () => {
+            clearArenaFocus();
             this.keys.clear();
             this.suppressed.clear();
             this.pressed.clear();
