@@ -49,7 +49,10 @@ module.exports = (env, argv = {}) => {
         plugins: [
             new webpack.DefinePlugin({ __RIFT_API_ORIGIN__: JSON.stringify(backendOrigin) }),
             new RiftHtmlPlugin({production,backendOrigin}),
-            new CopyWebpackPlugin({ patterns:[{from:'client/public/assets',to:'assets',noErrorOnMissing:true}] })
+            new CopyWebpackPlugin({ patterns:[
+                {from:'client/public/assets',to:'assets',noErrorOnMissing:true},
+                {from:'client/public/favicon.ico',to:'favicon.ico'}
+            ] })
         ],
         devServer: {
             static:{directory:path.join(__dirname,'dist')},
