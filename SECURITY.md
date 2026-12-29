@@ -8,7 +8,7 @@ Desktop web application without accounts, with two-player invitation-based rooms
 
 ### Existing controls retained
 
-- Random 256-bit session credentials, stored as SHA-256 hashes in server memory and compared using `timingSafeEqual`. The client stores its credential in `sessionStorage` for session recovery; the credential is not included in links or URLs.
+- Random 256-bit session credentials, stored as SHA-256 hashes in private server state (local memory or Redis) and compared using `timingSafeEqual`. The client stores its credential in `sessionStorage` for session recovery; the credential is not included in links or URLs.
 - WebSocket binding to a session and slot; match and chat actions check membership and the current connection. Only the host starts a match. Explicit host departure invalidates the room and credentials; the guest does not inherit the host slot.
 - Physics, scores, winners and paddle speed are server-authoritative. The browser sends movement direction, identifiers and, when needed, the pause revision; client scores are not trusted.
 - Validated display names, text-only chat rendering (`textContent`) and temporary per-room history: up to 50 messages and five sends per player per ten seconds. History is cleared if the guest changes or the room closes.
@@ -64,35 +64,16 @@ Webpack proxies port 3000 to backend port 3001. HTTP origins on port 3000 for lo
 
 ## Production preparation (phase 10)
 
-Both frontend and backend are planned for Vercel. The present HTTP/WebSocket server maintains state in process memory and runs simulation through a timer. Adapting the server lifecycle, shared state across instances and connection recovery to Vercel is pending. The following examples describe the current Node server configuration; they use fictitious domains and are not verified Vercel endpoints or deployment configuration.
+The Vercel Node.js function shares temporary room state through Redis. Atomic updates prevent concurrent sessions or reservations from overwriting one another. Redis credentials (`KV_URL` or `REDIS_URL`) are sensitive backend-only variables. Session hashes remain in private room state. Reservations and rooms expire; the initial room cap is ten (`RIFT_MAX_ROOMS`). HTTP and socket limits remain per instance, not global across instances.
 
-Backend variables:
+The API and WebSocket share the public origin. `RIFT_ALLOWED_ORIGINS` accepts exact HTTPS origins without a trailing slash; by default the Vercel system domains are used. Do not configure `RIFT_API_ORIGIN` for this deployment. Do not trust proxy headers without verifying the infrastructure; `RIFT_TRUST_PROXY` accepts explicit IPs/CIDRs only. Global infrastructure protections and real-IP accounting remain to be verified.
 
-```powershell
-$env:NODE_ENV = "production"
-$env:RIFT_ALLOWED_ORIGINS = "https://rift-pong.example"
-npm run server
-```
-
-Use the actual HTTPS origin with no trailing slash; separate exact origins with commas if required, never a wildcard. Production startup requires origin configuration.
-
-Proxy configuration is optional but necessary for real-IP accounting if all connections arrive through a proxy. Set `RIFT_TRUST_PROXY` only to verified proxy IP addresses/CIDRs. Do not trust direct-client headers or blanket network ranges without verifying infrastructure. The target behind the proxy must be protected from direct access.
-
-Frontend build variable if frontend and backend use different origins:
-
-```powershell
-$env:RIFT_API_ORIGIN = "https://api.rift-pong.example"
-npm run build
-```
-
-API and WebSocket URLs are derived as /api and wss://…/rift-ws. The bundle contains no secrets. A shared origin does not require the variable. `vercel.json` contains static headers, not the deployed backend infrastructure.
-
-**Pending:** Vercel adaptation and production verification of HTTPS/WSS, certificates, TLS termination, direct-backend access restrictions where applicable, origins, real IP, limits, CSP and connections across different networks. The development Node server uses HTTP; TLS must be handled by the public infrastructure. Local configuration is not production security validation.
+See [deployment](DEPLOYMENT.md). Pending: real Redis, HTTPS/WSS, origins, limits, CSP and connections across independent networks in production. Local validation is not a production audit.
 
 ## Test evidence
 
 - `npm run test:security`: 10 security tests (origins, preflight, limits, malformed JSON, frames, capacity, impersonation and credentials).
-- `npm test`: 125 passing tests.
+- `npm test`: 131 passing tests; one real Redis test skipped.
 - `npm run build`: successful build.
 - `npm audit`: zero vulnerability reports after a clean installation.
 - Local load with 50 rooms and 100 clients: all six concurrency tests passed.

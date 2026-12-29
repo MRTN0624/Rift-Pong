@@ -8,7 +8,7 @@ Aplicación de escritorio web, sin cuentas, con salas privadas por invitación d
 
 ### Controles existentes que se conservaron
 
-- Credenciales de sesión aleatorias de 256 bits, almacenadas como hash SHA-256 en memoria del servidor, comparadas mediante `timingSafeEqual`. El cliente conserva la credencial en `sessionStorage` para recuperar la sesión; no se añade a enlaces ni a URLs.
+- Credenciales de sesión aleatorias de 256 bits, almacenadas como hash SHA-256 en el estado privado del servidor (memoria local o Redis), comparadas mediante `timingSafeEqual`. El cliente conserva la credencial en `sessionStorage` para recuperar la sesión; no se añade a enlaces ni a URLs.
 - Vinculación de WebSocket a una sesión y plaza; comprobación de pertenencia y conexión vigente para cada acción de partida o chat. Solo el anfitrión inicia una partida. La salida del anfitrión invalida la sala y sus credenciales. El invitado nunca hereda su plaza.
 - Física, puntuación, ganadores y velocidad de palas calculados en el servidor. Las entradas del navegador contienen únicamente dirección, identificador y, cuando procede, revisión de pausa; el servidor no acepta puntuaciones del cliente.
 - Alias validados; chat mostrado como texto (`textContent`) y no como HTML. Chat temporal por sala: hasta 50 mensajes y 5 envíos por jugador cada 10 segundos; se elimina al cambiar de invitado/cerrar sala.
@@ -64,35 +64,16 @@ El cliente sigue usando el proxy de Webpack de puerto 3000 al backend 3001. Se a
 
 ## Preparación de producción (fase 10)
 
-El objetivo de despliegue es alojar frontend y backend en Vercel. La implementación actual del servidor HTTP/WebSocket mantiene el estado en memoria de proceso y la simulación mediante un temporizador; la adaptación al ciclo de vida de Vercel, el estado compartido entre instancias y la recuperación de conexiones siguen pendientes. Los ejemplos siguientes documentan la configuración del servidor Node actual; son dominios ficticios, no endpoints ni configuración Vercel ya validados.
+La función Node.js en Vercel comparte el estado temporal de las salas con Redis. Las actualizaciones atómicas evitan sobrescribir una sesión o plaza concurrente. Las credenciales de Redis (`KV_URL` o `REDIS_URL`) son exclusivamente variables sensibles del backend. Los hashes de sesión permanecen en el estado privado de la sala. El sistema caduca reservas y salas y limita inicialmente a diez salas simultáneas (`RIFT_MAX_ROOMS`); los límites HTTP y de sockets siguen siendo por instancia, no globales entre todas las instancias.
 
-Variables del backend:
+La API y WebSocket comparten el origen público. `RIFT_ALLOWED_ORIGINS` permite especificar orígenes HTTPS exactos sin barra final; por defecto se usan los dominios de sistema Vercel. No configurar `RIFT_API_ORIGIN` para este despliegue. No confiar en cabeceras de proxy sin verificar la infraestructura; la configuración `RIFT_TRUST_PROXY` solo admite IP/CIDR explícitos. Las reglas de protección global de infraestructura y contabilización por IP real están pendientes de validación.
 
-```powershell
-$env:NODE_ENV = "production"
-$env:RIFT_ALLOWED_ORIGINS = "https://rift-pong.example"
-npm run server
-```
-
-Usar el dominio HTTPS real, sin barra final. Separar mediante comas orígenes concretos si son necesarios; nunca utilizar comodines. En producción el servidor no arranca sin la configuración de orígenes.
-
-La configuración de proxy es opcional, pero necesaria para contabilizar por IP real si todas las conexiones llegan desde un proxy. Configurar `RIFT_TRUST_PROXY` únicamente con las IP/CIDR verificadas del proxy de despliegue. No confiar en cabeceras de clientes directos, ni habilitar toda una red sin comprobar la infraestructura. El destino detrás del proxy debe estar protegido frente al acceso directo.
-
-Variable de **compilación del frontend** en Vercel (si frontend y backend son de orígenes diferentes):
-
-```powershell
-$env:RIFT_API_ORIGIN = "https://api.rift-pong.example"
-npm run build
-```
-
-La API se deriva como /api y el WebSocket como wss://…/rift-ws a partir de ese origen. El bundle no contiene secretos. Si frontend y backend comparten origen, no se necesita la variable. `vercel.json` contiene cabeceras estáticas, no la infraestructura del backend.
-
-**Pendiente:** adaptar el backend a Vercel y comprobar en producción HTTPS/WSS, certificados, terminación TLS, acceso directo al backend bloqueado cuando corresponda, orígenes, IP real, límites, CSP y pruebas desde redes diferentes. El backend Node de desarrollo usa HTTP; TLS se debe configurar en el servicio/proxy público. No se debe presentar la configuración local como una validación de seguridad de producción.
+Consulta [despliegue](DESPLIEGUE.md). Pendiente: verificar Redis real, HTTPS/WSS, orígenes, límites, CSP y conexiones desde distintas redes en producción. La validación local no es una auditoría de producción.
 
 ## Evidencias de pruebas
 
 - `npm run test:security`: 10 pruebas de seguridad (orígenes, preflight, límites, JSON malformado, tramas, capacidad, suplantaciones y credenciales).
-- `npm test`: 125 pruebas superadas.
+- `npm test`: 131 pruebas superadas; una prueba con Redis real omitida.
 - `npm run build`: compilación correcta.
 - `npm audit`: 0 avisos tras instalación limpia.
 - Carga local con 50 salas y 100 clientes: las 6 pruebas de concurrencia superadas.

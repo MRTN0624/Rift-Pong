@@ -37,8 +37,11 @@ First public version in preparation. Development phases are internal milestones,
 ### Phase 10 — Publication preparation
 
 - Removed generated files and installed dependencies from the publication package; pinned Node.js 24, configured GitHub Actions, updated metadata and added initial bilingual documentation.
-- Remaining: adapt the backend to Vercel, publicly deploy, test across different networks and evaluate with real users.
+- Node.js REST/WebSocket function for Vercel, shared Redis state, atomic room updates, connection recovery and multi-instance tests.
+- Remaining: verify deployment with real Redis, test across different networks and evaluate with real users.
 
 ### Validation
 
 On 2026-12-29, 125 automated tests, a clean installation and a production build passed, with zero vulnerabilities reported by `npm audit`. All six concurrency tests with 50 rooms and 100 clients also passed locally. Production validation and accessibility evaluation with users remain pending.
+
+The Vercel adaptation adds six passing tests and one optional real Redis test yet to run (131 passing in total).

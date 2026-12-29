@@ -7,7 +7,7 @@ const { RoomService, RoomError } = require('./services/RoomService.js');
 
 const { createSecurityPolicy, securityHeaders, apiGuard } = require('./security/policy.js');
 
-function createRiftServer({ roomService = new RoomService(), socketOptions, securityOptions } = {}) {
+function createRiftServer({ roomService = new RoomService(), socketOptions, securityOptions, sharedStore = null, healthCheck = null, normalizeURL = null } = {}) {
     const app = express();
 
     app.disable('x-powered-by');
@@ -16,7 +16,16 @@ function createRiftServer({ roomService = new RoomService(), socketOptions, secu
     app.use('/api', apiGuard(policy));
     app.use('/api', express.json({ limit: '4kb', inflate: false }));
 
-    app.use('/api/health', healthRoutes);
+    if (healthCheck) {
+        app.get('/api/health', async (req, res) => {
+            try {
+                if (!await healthCheck()) throw new Error('Unavailable');
+                res.status(200).json({status:'ok',service:'rift-pong'});
+            } catch {
+                res.status(503).json({error:{code:'SERVICE_UNAVAILABLE',message:'Servicio temporalmente no disponible.'}});
+            }
+        });
+    } else app.use('/api/health', healthRoutes);
     app.use('/api/rooms', createRoomsRouter(roomService));
 
     app.use((req, res) => {
@@ -67,9 +76,12 @@ function createRiftServer({ roomService = new RoomService(), socketOptions, secu
 
     // HTTP y WebSocket comparten el mismo servidor y puerto.
     const server = createServer({ headersTimeout: 10_000, requestTimeout: 15_000, keepAliveTimeout: 5000,
-        maxHeaderSize: 8192 }, app);
+        maxHeaderSize: 8192 }, (req,res) => { if(normalizeURL)normalizeURL(req);app(req,res); });
     server.maxHeadersCount = 64;
-    const { wss, matchService, getStats } = createLobbySockets(server, roomService, socketOptions, policy);
+    if(normalizeURL)server.prependListener('upgrade',normalizeURL);
+    const { wss, matchService, getStats } = sharedStore
+        ? require('./distributed/DistributedSockets.js').createDistributedSockets(server,roomService,sharedStore,policy,socketOptions)
+        : createLobbySockets(server, roomService, socketOptions, policy);
 
     // El servicio se expone solo internamente para las pruebas de integración.
     return { app, server, wss, roomService, matchService, getStats };

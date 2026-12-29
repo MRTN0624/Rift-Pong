@@ -37,8 +37,11 @@ Primera versión pública en preparación. Las fases de desarrollo son hitos int
 ### Fase 10 — Preparación de la publicación
 
 - Repositorio depurado de archivos generados y dependencias instaladas; Node.js 24 fijado, GitHub Actions configurado, metadatos actualizados y documentación bilingüe inicial.
-- Pendientes de completar: adaptación del backend a Vercel, despliegue público, pruebas desde distintas redes y evaluación con usuarios reales.
+- Función Node.js para REST/WebSocket en Vercel, estado compartido en Redis, actualización atómica de salas, recuperación de conexión y pruebas multiinstancia.
+- Pendientes de completar: validación del despliegue con Redis real, pruebas desde distintas redes y evaluación con usuarios reales.
 
 ### Validación
 
 El 29/12/2026 se verificaron 125 pruebas automatizadas superadas, instalación limpia y compilación de producción correctas, y cero vulnerabilidades detectadas por `npm audit`. Las seis pruebas de concurrencia con 50 salas y 100 clientes también se superaron en local. La validación en producción y la evaluación de accesibilidad con usuarios siguen pendientes.
+
+La adaptación Vercel añade seis pruebas superadas y una prueba opcional con Redis real pendiente de ejecución (131 superadas en total).

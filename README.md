@@ -6,7 +6,7 @@
 
 🚧 **Rift Pong v1.0.0 — Under development (phase 10)**
 
-Implementation and local automated validation are complete. Adapting the backend to Vercel, testing across different networks and evaluation with real users remain pending. There is no stable release or verified public demo yet.
+The application and Vercel backend adaptation are implemented. Live deployment validation with real Redis, testing across different networks and evaluation with real users remain pending. There is no stable release or verified public demo yet.
 
 ## Description
 
@@ -35,13 +35,14 @@ The frontend uses JavaScript, HTML, CSS, Canvas 2D and Webpack, without relying 
 | `client/src` | Scenes, rendering, input, networking, audio, settings, accessibility and languages |
 | `server/routes` | REST routes |
 | `server/services` | Rooms, connections, matches and chat |
+| `server/distributed`, `api` | Shared Redis state and Vercel function |
 | `server/security` | Validation, authorization, limits and origin policies |
 | `shared` | Ball and portal physics, display name and chat rules |
 | `client/tests` and `server/tests` | Automated tests |
 
-Online, the server calculates physics and results using a 60-step-per-second simulation; the client sends movement inputs and does not determine the score. The client interpolates received states and predicts its own paddle movement to reduce stuttering and perceived latency. Rooms, sessions, connections and temporary history currently live in process memory using `Map` structures.
+Online, the server calculates physics and results using a 60-step-per-second simulation; the client sends movement inputs and does not determine the score. The client interpolates received states and predicts its own paddle movement to reduce stuttering and perceived latency. In development, rooms, sessions and temporary history live in process memory using `Map` structures. On Vercel, Redis (Upstash) shares room state, sessions, match state and temporary history across instances; active sockets stay on the instance that accepted each connection.
 
-The planned deployment hosts both frontend and backend on Vercel. The current configuration defines static security headers; the server lifecycle, shared state across instances and reconnections still need to be adapted to production. A successful build does not imply a deployed multiplayer service.
+The deployment uses a Vercel Node.js function for REST and WebSocket on the same origin, atomic Redis operations and publish/subscribe, and session recovery for time-limited connections. Simulation targets 60 steps/s, batching updates to approximately 30 snapshots/s in production depending on latency and load. The initial limit is ten concurrent online rooms, configurable on the backend; it is not a capacity guarantee. See [deployment](DEPLOYMENT.md).
 
 ## REST API
 
@@ -115,6 +116,7 @@ Frontend: http://localhost:3000. Backend: http://localhost:3001. Webpack proxies
 npm test
 npm run test:load
 npm run test:security
+npm run test:distributed
 npm audit
 npm run build
 ```
@@ -146,9 +148,9 @@ The first four phases are grouped as a historical stage rather than assigning re
 
 ## Validation and remaining work
 
-Local results on 2026-12-29: 125 passing automated tests, successful clean installation and production build, and zero vulnerabilities reported by `npm audit`. Load testing with 50 rooms and 100 clients passed all six concurrency cases. These results do not guarantee production capacity, absolute security or accessibility conformance.
+Local results on 2026-12-29: 131 passing automated tests, one real Redis integration test skipped because a test service was unavailable, successful production build, and zero vulnerabilities reported by `npm audit`. Load testing with 50 rooms and 100 clients passed all six concurrency cases. These results do not guarantee production capacity, absolute security or accessibility conformance.
 
-Pending: adaptation and deployment on Vercel, HTTPS/WSS verification, tests across independent networks, evaluation with real users — including different accessibility needs — fixes and final documentation. The scope does not extend to mobile devices, tournaments or user accounts.
+Pending: Vercel deployment and real Redis verification, HTTPS/WSS verification, tests across independent networks, evaluation with real users — including different accessibility needs — fixes and final documentation. The scope does not extend to mobile devices, tournaments or user accounts.
 
 ## License and documentation
 

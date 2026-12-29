@@ -1,12 +1,64 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build",
+  "installCommand": "npm ci",
+  "outputDirectory": "dist",
+  "fluid": true,
+  "regions": [
+    "fra1"
+  ],
+  "functions": {
+    "api/rift.mjs": {
+      "maxDuration": 300
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/health",
+      "destination": "/api/rift?__route=health"
+    },
+    {
+      "source": "/api/rooms",
+      "destination": "/api/rift?__route=rooms"
+    },
+    {
+      "source": "/api/rooms/:code/join",
+      "destination": "/api/rift?__route=join&__code=:code"
+    },
+    {
+      "source": "/api/rooms/:code/session",
+      "destination": "/api/rift?__route=leave&__code=:code"
+    },
+    {
+      "source": "/api/rooms/:code",
+      "destination": "/api/rift?__route=room&__code=:code"
+    },
+    {
+      "source": "/rift-ws",
+      "destination": "/api/rift?__route=ws"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        {"key":"X-Content-Type-Options","value":"nosniff"},
-        {"key":"X-Frame-Options","value":"DENY"},
-        {"key":"Referrer-Policy","value":"no-referrer"},
-        {"key":"Permissions-Policy","value":"camera=(), microphone=(), geolocation=()"}
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        }
       ]
     }
   ]

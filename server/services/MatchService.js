@@ -3,7 +3,7 @@ const { RoomError } = require('./RoomService.js');
 const { RiftMatch, STEP_MS } = require('./RiftMatch.js');
 
 class MatchService {
-    constructor(rooms, { broadcast, now = () => performance.now(), matchOptions = {} } = {}) {
+    constructor(rooms, { broadcast, now = () => performance.now(), matchOptions = {}, autoTick = true } = {}) {
         this.rooms = rooms;
         this.broadcast = broadcast;
         this.now = now;
@@ -16,8 +16,8 @@ class MatchService {
         this.onRoomClosed = ({ code }) => this.matches.delete(code);
         rooms.on('change', this.onRoomChange);
         rooms.on('closed', this.onRoomClosed);
-        this.timer = setInterval(() => this.tick(), STEP_MS);
-        this.timer.unref();
+        this.timer = autoTick ? setInterval(() => this.tick(), STEP_MS) : null;
+        this.timer?.unref();
     }
 
     authorize(binding, connectionId) {

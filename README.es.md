@@ -6,7 +6,7 @@
 
 🚧 **Rift Pong v1.0.0 — En desarrollo (fase 10)**
 
-La implementación y la validación automatizada local están completadas. La adaptación del backend a Vercel, las pruebas desde distintas redes y la evaluación con usuarios reales siguen pendientes. Todavía no hay una release estable ni una demostración pública verificada.
+La aplicación y la adaptación del backend a Vercel están implementadas. La validación del despliegue con Redis real, las pruebas desde distintas redes y la evaluación con usuarios reales siguen pendientes. Todavía no hay una release estable ni una demostración pública verificada.
 
 ## Descripción
 
@@ -35,13 +35,14 @@ El frontend utiliza JavaScript, HTML, CSS, Canvas 2D y Webpack, sin depender de 
 | `client/src` | Escenas, renderizado, entrada, red, sonido, configuración, accesibilidad e idiomas |
 | `server/routes` | Rutas REST |
 | `server/services` | Salas, conexiones, partidas y chat |
+| `server/distributed`, `api` | Estado compartido Redis y función de Vercel |
 | `server/security` | Validación, autorización, límites y políticas de origen |
 | `shared` | Física de pelota y portales, reglas de alias y chat |
 | `client/tests` y `server/tests` | Pruebas automatizadas |
 
-En online, el servidor calcula la física y los resultados con una simulación de 60 pasos por segundo; el cliente envía entradas de movimiento y no decide la puntuación. El cliente interpola estados recibidos y predice el movimiento de su pala para reducir tirones y latencia perceptible. Las salas, sesiones, conexiones e historial temporal se mantienen actualmente en memoria de proceso mediante estructuras `Map`.
+En online, el servidor calcula la física y los resultados con una simulación de 60 pasos por segundo; el cliente envía entradas de movimiento y no decide la puntuación. El cliente interpola estados recibidos y predice el movimiento de su pala para reducir tirones y latencia perceptible. En desarrollo, las salas, sesiones y el historial temporal viven en memoria mediante estructuras `Map`. En Vercel, Redis (Upstash) comparte el estado de cada sala, sesiones, partida e historial temporal entre instancias; los sockets activos permanecen en la instancia que aceptó cada conexión.
 
-El despliegue previsto aloja frontend y backend en Vercel. La configuración actual contiene cabeceras estáticas de seguridad; aún requiere adaptar el ciclo de vida del servidor, el estado compartido entre instancias y las reconexiones al entorno de producción. No se presupone que una compilación correcta equivalga a un multijugador desplegado.
+El despliegue utiliza una función Node.js en Vercel con REST y WebSocket en el mismo origen, Redis con operaciones atómicas y publicación/suscripción, y recuperación de sesión para conexiones de vida limitada. La simulación tiene un objetivo de 60 pasos/s y se agrupan actualizaciones para emitir aproximadamente 30 instantáneas/s en producción según latencia y carga. El límite inicial es de diez salas online simultáneas, configurable en el backend; no constituye una garantía de capacidad. Consulta [despliegue](DESPLIEGUE.md).
 
 ## API REST
 
@@ -115,6 +116,7 @@ Frontend: http://localhost:3000. Backend: http://localhost:3001. Webpack redirig
 npm test
 npm run test:load
 npm run test:security
+npm run test:distributed
 npm audit
 npm run build
 ```
@@ -146,9 +148,9 @@ Las primeras cuatro fases se agrupan como etapa histórica, sin asignar nombres 
 
 ## Validación y trabajo pendiente
 
-Resultados locales del 29/12/2026: 125 pruebas automatizadas superadas, instalación limpia, compilación de producción correcta y cero vulnerabilidades detectadas por `npm audit`. Las pruebas de carga con 50 salas y 100 clientes han superado los seis casos de concurrencia. Estos resultados no constituyen una garantía de capacidad de producción, seguridad absoluta o conformidad de accesibilidad.
+Resultados locales del 29/12/2026: 131 pruebas automatizadas superadas, una prueba de integración con Redis real omitida por falta de un servicio de prueba, compilación de producción correcta y cero vulnerabilidades detectadas por `npm audit`. Las pruebas de carga con 50 salas y 100 clientes han superado los seis casos de concurrencia. Estos resultados no constituyen una garantía de capacidad de producción, seguridad absoluta o conformidad de accesibilidad.
 
-Pendientes: adaptación y despliegue en Vercel, verificación HTTPS/WSS, pruebas desde redes independientes, evaluación con usuarios reales —incluidas distintas necesidades de accesibilidad—, correcciones y documentación definitiva. No se amplía el alcance a móviles, torneos ni cuentas de usuario.
+Pendientes: verificación del despliegue en Vercel y de Redis real, HTTPS/WSS, pruebas desde redes independientes, evaluación con usuarios reales —incluidas distintas necesidades de accesibilidad—, correcciones y documentación definitiva. No se amplía el alcance a móviles, torneos ni cuentas de usuario.
 
 ## Licencia y documentación
 
