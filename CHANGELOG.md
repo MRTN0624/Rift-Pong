@@ -2,7 +2,7 @@
 
 # Changelog
 
-Development phases document the project’s evolution rather than published releases.
+Development phases document the project’s evolution; release versions identify milestones available for validation.
 
 ### Phases 1–4 — Prototype and migration
 
@@ -43,12 +43,19 @@ Development phases document the project’s evolution rather than published rele
 ### Phase 11 — Documentation and repository publication
 
 - Bilingual README linking directly to the live application, covering architecture, engineering decisions, features and development phases.
-- Deployment, security and accessibility guides; living documentation maintained with the code. A formal release is not required.
+- Deployment, security and accessibility guides; living documentation maintained with the code. The repository was initially published without a formal release.
 
 ### Maintenance — 2027-01-01
 
 - Introduced Object Pool for particles and ball-trail samples in local and online modes, with bounded idle storage and tests for reuse and cleanup. Visual presentation and match logic are unchanged.
 - Documented the design and programming patterns used in the code in both languages.
+
+### v0.9.0-beta.1 — Public beta
+
+- First planned GitHub pre-release for broader validation of the deployed application.
+- Includes local and online modes, private two-player rooms, invitations, live chat, reconnection, accessibility, bilingual interface, and the native Canvas 2D and Node.js architecture.
+- Includes Object Pool, Game Loop and the other documented programming patterns. Object Pool has also passed manual functional testing.
+- Stable 1.0 remains pending expanded cross-network testing, evaluation with real users and resulting fixes.
 
 ### Validation
 

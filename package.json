@@ -1,6 +1,6 @@
 {
   "name": "rift-pong",
-  "version": "1.0.0",
+  "version": "0.9.0-beta.1",
   "description": "Real-time multiplayer web application for desktop browsers, with local play, private two-player rooms and chat.",
   "scripts": {
     "build": "webpack --mode production",

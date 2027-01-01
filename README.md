@@ -6,7 +6,7 @@
 
 [**Open Rift Pong**](https://rift-pong.vercel.app/) · Desktop browsers only
 
-> Deployed on Vercel · Active development · User evaluation planned
+> v0.9.0-beta.1 · Public beta · Deployed on Vercel · User evaluation planned
 
 ## Description
 
@@ -191,13 +191,13 @@ The production build is generated in `dist`. GitHub Actions is configured to ins
 | 10.2 | Independent-network tests and recovery under real conditions | Extended validation pending |
 | 10.3 | Accessibility and usability evaluation with real users | Pending |
 | 10.4 | Corrections based on user feedback | Pending |
-| 11 | Bilingual technical documentation and repository publication; ongoing maintenance | Initial documentation available |
+| 11 | Bilingual technical documentation and repository publication; ongoing maintenance | Completed; living documentation |
 
 The first four phases are grouped as a historical stage rather than assigning retrospective titles to individual subphases. Phaser was removed to reduce coupling to a game engine and work directly with web technologies. Client-server communication uses a REST API for rooms and sessions, and WebSockets with JSON messages for real-time state synchronization and messaging.
 
 ## Validation and remaining work
 
-**Deployment:** the application is available on Vercel and an initial functional check has been completed. Repository publication does not imply a formal release.
+**Deployment and version:** the application is available on Vercel and an initial functional check has been completed. Version `v0.9.0-beta.1` is the first planned public pre-release for broader testing, not a stable 1.0 release.
 
 **Local results on 2026-12-29:**
 
@@ -209,11 +209,11 @@ The first four phases are grouped as a historical stage rather than assigning re
 | Local concurrency | 50 rooms, 100 clients and 500 pings; six passing test cases |
 | Browser | Chromium: navigation, pause, local online match, chat and reconnection |
 
-**2027-01-01 validation (Object Pool):** 139 tests passed, none failed, and one optional real Redis test skipped. Production build succeeded. Seven tests were added: four pool tests and three scene integration tests. Over 1,000 trail updates, 11 position records are reused; browser FPS improvements have not yet been measured.
+**2027-01-01 validation (Object Pool):** 139 tests passed, none failed, and one optional real Redis test skipped. Production build succeeded. Manual testing confirmed that Object Pool works in the application. Seven tests were added: four pool tests and three scene integration tests. Over 1,000 trail updates, 11 position records are reused; browser FPS improvements have not yet been measured.
 
 The automated real Redis test requires a separate testing service; it was not run against production Redis. Concurrency figures describe the local server and do not guarantee Vercel or Upstash capacity.
 
-Remaining work includes testing across independent networks, measuring production latency and resource usage, evaluating accessibility with real users and implementing resulting fixes. No WCAG conformance or absolute security is claimed. Development will continue through commits and updates to this documentation, without needing GitHub releases.
+Remaining work includes testing across independent networks, measuring production latency and resource usage, evaluating accessibility with real users and implementing resulting fixes. No WCAG conformance or absolute security is claimed. Development will continue through commits, incremental pre-releases as needed, and updates to this documentation. The stable 1.0 release will follow validation and any necessary fixes.
 
 ## Documentation
 

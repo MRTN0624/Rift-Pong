@@ -2,7 +2,7 @@
 
 # Historial de cambios
 
-Las fases documentan la evolución del proyecto, no versiones publicadas como releases.
+Las fases documentan la evolución del proyecto; las versiones identifican hitos disponibles para validación.
 
 ### Fases 1–4 — Prototipo y migración
 
@@ -43,12 +43,19 @@ Las fases documentan la evolución del proyecto, no versiones publicadas como re
 ### Fase 11 — Documentación y publicación del repositorio
 
 - README bilingüe con acceso directo a la aplicación, arquitectura, decisiones técnicas, funcionalidades y evolución por fases.
-- Guías de despliegue, seguridad y accesibilidad; documentación viva mantenida junto al código. No se exige una release formal.
+- Guías de despliegue, seguridad y accesibilidad; documentación viva mantenida junto al código. El repositorio se publicó inicialmente sin una release formal.
 
 ### Mantenimiento — 01/01/2027
 
 - Incorporación de Object Pool a las partículas y la estela de la pelota en local y online, con reserva libre limitada y pruebas de reutilización y limpieza. Se mantiene la presentación visual y no se modifica la lógica de partida.
 - Documentación bilingüe de los patrones de diseño y programación presentes en el código.
+
+### v0.9.0-beta.1 — Beta pública
+
+- Primera pre-release prevista en GitHub para ampliar la validación de la aplicación desplegada.
+- Incluye modos local y online, salas privadas de dos jugadores, invitaciones, chat en tiempo real, reconexión, accesibilidad, interfaz bilingüe y arquitectura nativa Canvas 2D y Node.js.
+- Incluye Object Pool, Game Loop y los demás patrones de programación documentados. Object Pool también ha superado la comprobación funcional manual.
+- La versión estable 1.0 queda pendiente de pruebas ampliadas desde distintas redes, evaluación con usuarios reales y correcciones derivadas.
 
 ### Validación
 

@@ -6,7 +6,7 @@
 
 [**Abrir Rift Pong**](https://rift-pong.vercel.app/) · Solo para navegadores de ordenador
 
-> Desplegado en Vercel · Desarrollo activo · Validación con usuarios en preparación
+> v0.9.0-beta.1 · Beta pública · Desplegado en Vercel · Validación con usuarios en preparación
 
 ## Descripción
 
@@ -191,13 +191,13 @@ La compilación de producción se genera en `dist`. GitHub Actions está configu
 | 10.2 | Pruebas desde redes independientes y recuperación en condiciones reales | Pendiente de validación ampliada |
 | 10.3 | Evaluación de accesibilidad y usabilidad con usuarios reales | Pendiente |
 | 10.4 | Correcciones a partir de las observaciones de los usuarios | Pendiente |
-| 11 | Documentación técnica bilingüe y publicación del repositorio; mantenimiento continuo | Documentación inicial disponible |
+| 11 | Documentación técnica bilingüe y publicación del repositorio; mantenimiento continuo | Completada; documentación viva |
 
 Las primeras cuatro fases se agrupan como etapa histórica, sin asignar nombres retrospectivos a cada subfase. Se descartó mantener Phaser para reducir el acoplamiento a un motor y trabajar directamente con tecnologías web. La comunicación cliente-servidor utiliza una API REST para gestionar salas y sesiones, y WebSockets con mensajes JSON para sincronizar estados y transmitir mensajes en tiempo real.
 
 ## Validación y trabajo pendiente
 
-**Despliegue:** la aplicación está accesible en Vercel y se ha realizado una comprobación inicial de funcionamiento. La publicación del repositorio no implica una release formal.
+**Despliegue y versión:** la aplicación está accesible en Vercel y se ha realizado una comprobación inicial de funcionamiento. La versión `v0.9.0-beta.1` es la primera pre-release pública prevista para ampliar la validación, no una versión 1.0 estable.
 
 **Resultados locales del 29/12/2026:**
 
@@ -209,11 +209,11 @@ Las primeras cuatro fases se agrupan como etapa histórica, sin asignar nombres 
 | Concurrencia local | 50 salas, 100 clientes y 500 pings, con seis casos de prueba superados |
 | Navegador | Chromium: navegación, pausa, partida online local, chat y recuperación de conexión |
 
-**Validación del 01/01/2027 (Object Pool):** 139 pruebas superadas, ninguna fallida y una prueba opcional con Redis real omitida. Compilación correcta. Se añadieron siete pruebas: cuatro del pool y tres de integración de las escenas. En 1.000 actualizaciones de la estela se reutilizan 11 registros; no se ha medido todavía la mejora de FPS en un navegador.
+**Validación del 01/01/2027 (Object Pool):** 139 pruebas superadas, ninguna fallida y una prueba opcional con Redis real omitida. Compilación correcta. La comprobación manual confirmó el funcionamiento de Object Pool en la aplicación. Se añadieron siete pruebas: cuatro del pool y tres de integración de las escenas. En 1.000 actualizaciones de la estela se reutilizan 11 registros; no se ha medido todavía la mejora de FPS en un navegador.
 
 La prueba automatizada con Redis real requiere un servicio de pruebas independiente; no se ejecutó contra la base de producción. Las cifras de concurrencia corresponden al servidor local y no constituyen una garantía de capacidad de Vercel o Upstash.
 
-Quedan por ampliar las pruebas desde distintas redes, medir la latencia y el consumo de recursos en producción, evaluar la accesibilidad con usuarios reales y aplicar las correcciones resultantes. No se afirma una conformidad WCAG ni seguridad absoluta. El desarrollo continuará mediante commits y actualizaciones de esta documentación, sin necesidad de crear releases en GitHub.
+Quedan por ampliar las pruebas desde distintas redes, medir la latencia y el consumo de recursos en producción, evaluar la accesibilidad con usuarios reales y aplicar las correcciones resultantes. No se afirma una conformidad WCAG ni seguridad absoluta. El desarrollo continuará mediante commits, nuevas versiones preliminares cuando proceda y actualizaciones de esta documentación. La versión estable 1.0 llegará tras la validación y las correcciones necesarias.
 
 ## Documentación
 
