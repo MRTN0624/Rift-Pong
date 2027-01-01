@@ -228,7 +228,7 @@ export class OnlineGameScene extends GameScene {
         if (reset) {
             if (this.resetPredictionOnSnapshot || !previous || previous.id !== snapshot.id ||
                 this.lastVisualSnapshot?.ball.version !== snapshot.ball.version)
-                this.historialPelota = [];
+                this.limpiarEstela();
             this.prediction.reset(snapshot.paddles[this.slot - 1]);
             this.resetPredictionOnSnapshot = false;
             this.lastInput = null;
@@ -308,7 +308,7 @@ export class OnlineGameScene extends GameScene {
 
     applyVisualState(snapshot) {
         if (this.lastVisualSnapshot?.ball.version !== snapshot.ball.version)
-            this.historialPelota = [];
+            this.limpiarEstela();
         [this.puntos1, this.puntos2] = snapshot.scores;
         this.textoPuntos1.setText(this.puntos1);
         this.textoPuntos2.setText(this.puntos2);
@@ -329,7 +329,7 @@ export class OnlineGameScene extends GameScene {
         const render = this.timeline.advance(delta);
         if (!render) return;
         const { from, to, alpha, crossed, skipped } = render;
-        if (skipped) this.historialPelota = [];
+        if (skipped) this.limpiarEstela();
         if (this.lastVisualSnapshot !== from) this.applyVisualState(from);
 
         // Reproducir cambios discretos y sonidos al mostrar su tick,

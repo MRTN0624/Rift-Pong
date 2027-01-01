@@ -45,8 +45,15 @@ Las fases documentan la evolución del proyecto, no versiones publicadas como re
 - README bilingüe con acceso directo a la aplicación, arquitectura, decisiones técnicas, funcionalidades y evolución por fases.
 - Guías de despliegue, seguridad y accesibilidad; documentación viva mantenida junto al código. No se exige una release formal.
 
+### Mantenimiento — 01/01/2027
+
+- Incorporación de Object Pool a las partículas y la estela de la pelota en local y online, con reserva libre limitada y pruebas de reutilización y limpieza. Se mantiene la presentación visual y no se modifica la lógica de partida.
+- Documentación bilingüe de los patrones de diseño y programación presentes en el código.
+
 ### Validación
 
 Validación local del 29/12/2026: 132 pruebas superadas y ninguna fallida; una prueba opcional con Redis real omitida. Compilación correcta y auditoría de dependencias de la fase 10.1 sin vulnerabilidades detectadas. Las seis pruebas de concurrencia con 50 salas y 100 clientes se superaron en local. Chromium comprobó desconexión y recuperación de ambos jugadores con el servidor local.
+
+Validación local del 01/01/2027: 139 pruebas superadas, ninguna fallida; una prueba opcional omitida y compilación correcta tras incorporar Object Pool.
 
 El despliegue público cuenta con una comprobación funcional inicial. La evaluación ampliada en producción y con usuarios seguirá documentándose.

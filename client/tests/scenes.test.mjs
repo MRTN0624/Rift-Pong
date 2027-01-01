@@ -15,6 +15,7 @@ const dataURL = source => 'data:text/javascript;base64,' + Buffer.from(source.re
 const canvasURL = dataURL(await read('../src/rendering/CanvasScene.js'));
 const gameURL = dataURL((await read('../src/scenes/GameScene.js'))
     .replace("'../rendering/CanvasScene.js'", JSON.stringify(canvasURL))
+    .replace("'../core/ObjectPool.mjs'", JSON.stringify(new URL('../src/core/ObjectPool.mjs', import.meta.url).href))
     .replace("'../../../shared/PongPhysics.cjs'", JSON.stringify(new URL('../../shared/PongPhysics.cjs', import.meta.url).href))
     .replace("'../../../shared/PortalPhysics.cjs'", JSON.stringify(new URL('../../shared/PortalPhysics.cjs', import.meta.url).href))
     .replace("import modeloV4 from './RiftPongAI_v4_3.json';", 'const modeloV4 = ' + await read('../src/scenes/RiftPongAI_v4_3.json') + ';'));
@@ -1205,4 +1206,99 @@ test('Foco de arena global: solo Tab explícito activa el indicador; clic, pausa
         assert.match(html, /#rift-pong\[tabindex="0"\]\.rift-tab-focus:focus \+ #rift-arena-focus/);
         assert.doesNotMatch(html, /canvas\[tabindex="0"\]:focus-visible/);
     } finally { h.restore(); }
+});
+
+test('Object Pool: estela local y online conserva las 11 posiciones y su orden sin nuevas asignaciones', () => {
+    for (const scene of ['GameScene', 'OnlineGameScene']) {
+        const { manager } = setup();
+        manager.start(scene, { numeroJugadores: 2 });
+        const game = manager.current;
+        game.limpiarEstela();
+        for (let i = 0; i < 1000; i++) {
+            game.pelota.x = i % 800;
+            game.pelota.y = 300;
+            game.actualizarVisuales(16);
+        }
+        assert.equal(game.poolEstela.createdCount, 11);
+        assert.equal(game.poolEstela.activeCount, 11);
+        assert.equal(new Set(game.historialPelota).size, 11);
+        assert.deepEqual(game.historialPelota.map(p => p.x),
+            Array.from({ length: 11 }, (_, i) => 199 - i));
+        const trail = game.historialPelota.slice();
+        game.actualizarVisuales(0);
+        assert.deepEqual(game.historialPelota, trail);
+        assert(game.historialPelota.every((p, i) => p === trail[i]));
+        manager.current.destroy();
+        assert.equal(game.poolEstela.activeCount, 0);
+        assert.equal(game.poolEstela.availableCount, 11);
+    }
+});
+
+test('Object Pool: partículas reutilizadas con estado nuevo, sin eliminar efectos activos por capacidad', () => {
+    const { manager } = setup();
+    manager.start('GameScene', { numeroJugadores: 2 });
+    const game = manager.current;
+    game.crearParticulas(90, 110, 0xff4f91, 150);
+    assert.equal(game.particulas.length, 150);
+    assert.equal(game.poolParticulas.createdCount, 150);
+    for (const p of game.particulas) p.vida = 1;
+    game.actualizarVisuales(16);
+    assert.equal(game.particulas.length, 0);
+    assert.equal(game.poolParticulas.activeCount, 0);
+    assert.equal(game.poolParticulas.availableCount, 128);
+    for (let i = 0; i < 30; i++) {
+        game.crearParticulas(400, 200, 0x00e5ff, 36);
+        assert(game.particulas.every(p => p.x === 400 && p.y === 200 &&
+            p.color === 0x00e5ff && p.vida >= 360 && p.vida <= 600 &&
+            p.total === 600 && p.radio >= 1.5 && p.radio <= 3.5 &&
+            Math.hypot(p.vx, p.vy) >= 55 - 1e-8 && Math.hypot(p.vx, p.vy) <= 170 + 1e-8));
+        assert.equal(new Set(game.particulas).size, 36);
+        for (const p of game.particulas) p.vida = 1;
+        game.actualizarVisuales(16);
+    }
+    assert.equal(game.poolParticulas.createdCount, 150);
+    assert.equal(game.poolParticulas.activeCount, 0);
+    game.destroy();
+});
+
+test('Object Pool: limpia estela al sacar, teletransportar y resincronizar; movimiento reducido libera efectos', () => {
+    const { manager, push } = setup();
+    manager.accessibility = new AccessibilityPreferences();
+    manager.accessibility.set('motion', 'off');
+    manager.start('GameScene', { numeroJugadores: 2 });
+    const local = manager.current;
+    local.actualizarVisuales(16);
+    local.crearParticulas(20, 200, 0xffffff, 8);
+    assert.equal(local.poolEstela.activeCount, 1);
+    local.reiniciarPelota();
+    assert.equal(local.historialPelota.length, 0);
+    assert.equal(local.poolEstela.activeCount, 0);
+    local.actualizarVisuales(16);
+    manager.accessibility.set('motion', 'on');
+    local.actualizarVisuales(16);
+    assert.equal(local.poolEstela.activeCount, 0);
+    assert.equal(local.poolParticulas.activeCount, 0);
+    assert.equal(local.particulas.length, 0);
+    local.crearParticulas(20, 200, 0xffffff, 8);
+    assert.equal(local.poolParticulas.activeCount, 0);
+    manager.accessibility.set('motion', 'off');
+    manager.start('OnlineGameScene');
+    const online = manager.current;
+    online.actualizarVisuales(16);
+    online.actualizarVisuales(16);
+    assert(online.historialPelota.length > 0);
+    online.applyVisualState(snapshot('playing', { ball: { x: 100, y: 200, version: 1 } }));
+    assert.equal(online.historialPelota.length, 0);
+    assert.equal(online.poolEstela.activeCount, 0);
+    online.actualizarVisuales(16);
+    online.crearParticulas(100, 200, 0xffffff, 4);
+    push(snapshot('paused', { ball: { x: 100, y: 200, version: 1 } }));
+    const counts = [online.poolEstela.activeCount, online.poolParticulas.activeCount];
+    online.update(performance.now(), 50);
+    assert.deepEqual([online.poolEstela.activeCount, online.poolParticulas.activeCount], counts);
+    manager.accessibility.set('motion', 'on');
+    online.drawAccessibility();
+    assert.equal(online.poolEstela.activeCount, 0);
+    assert.equal(online.poolParticulas.activeCount, 0);
+    online.destroy();
 });

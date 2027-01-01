@@ -74,6 +74,21 @@ El despliegue utiliza una función Node.js en Vercel con REST y WebSocket en el 
 | Sin cuentas ni rankings | Mantener el foco en la comunicación en tiempo real y evitar almacenar datos innecesarios. |
 | Alcance de escritorio | Priorizar la interacción con teclado y ratón y la coherencia de la interfaz. |
 
+### Patrones de diseño y programación
+
+| Patrón | Uso en el proyecto |
+|---|---|
+| Observer | Eventos de `LobbyClient`, `LanguageManager` y `RoomService` notifican cambios a las escenas y servicios suscritos. |
+| Factory (funciones fábrica) | `SceneManager` registra funciones que construyen escenas bajo demanda; no requiere una jerarquía Factory Method. |
+| Composite | Los nodos de `CanvasScene` forman una jerarquía: los contenedores dibujan y gestionan sus hijos mediante la misma interfaz. |
+| Template Method | `CanvasScene.frame()` fija el proceso de actualización y dibujado, con comportamiento especializado en las escenas. |
+| Facade | `LobbyClient` ofrece una interfaz de alto nivel para las operaciones online y orquesta el cliente REST, WebSocket y la sesión. |
+| Object Pool | `ObjectPool` reutiliza los registros de partículas de impactos, puntos y portales, y las muestras de posición de la estela de la pelota; se aplica en local y online. |
+
+Otros patrones y principios: inyección de dependencias en los clientes y servicios (incluidos los almacenes Redis y en memoria para pruebas), Publish/Subscribe para distribuir eventos entre instancias y Game Loop para la actualización continua.
+
+El Object Pool del cliente se utiliza por instancia de escena. La estela reserva 11 registros; la reserva de partículas conserva hasta 128 registros libres y crece bajo demanda si hay más partículas activas. No se descartan efectos por alcanzar ese límite. Los registros se devuelven al finalizar su uso, al limpiar la estela por un cambio de posición discontinuo o al liberar los efectos por movimiento reducido o salida de escena. Se mantienen los colores, las duraciones, las cantidades de partículas y la física. Las pruebas verifican la reutilización y el límite de la reserva; no constituyen una medición de mejora de FPS ni del consumo total de memoria.
+
 ## API REST
 
 | Método | Ruta | Función |
@@ -192,6 +207,8 @@ Las primeras cuatro fases se agrupan como etapa histórica, sin asignar nombres 
 | Auditoría de dependencias de la fase 10.1 | 0 vulnerabilidades detectadas por `npm audit` |
 | Concurrencia local | 50 salas, 100 clientes y 500 pings, con seis casos de prueba superados |
 | Navegador | Chromium: navegación, pausa, partida online local, chat y recuperación de conexión |
+
+**Validación del 01/01/2027 (Object Pool):** 139 pruebas superadas, ninguna fallida y una prueba opcional con Redis real omitida. Compilación correcta. Se añadieron siete pruebas: cuatro del pool y tres de integración de las escenas. En 1.000 actualizaciones de la estela se reutilizan 11 registros; no se ha medido todavía la mejora de FPS en un navegador.
 
 La prueba automatizada con Redis real requiere un servicio de pruebas independiente; no se ejecutó contra la base de producción. Las cifras de concurrencia corresponden al servidor local y no constituyen una garantía de capacidad de Vercel o Upstash.
 

@@ -45,8 +45,15 @@ Development phases document the project’s evolution rather than published rele
 - Bilingual README linking directly to the live application, covering architecture, engineering decisions, features and development phases.
 - Deployment, security and accessibility guides; living documentation maintained with the code. A formal release is not required.
 
+### Maintenance — 2027-01-01
+
+- Introduced Object Pool for particles and ball-trail samples in local and online modes, with bounded idle storage and tests for reuse and cleanup. Visual presentation and match logic are unchanged.
+- Documented the design and programming patterns used in the code in both languages.
+
 ### Validation
 
 Local validation on 2026-12-29: 132 passing tests, no failures; one optional real Redis test skipped. Successful build and no vulnerabilities reported in the phase 10.1 dependency audit. All six concurrency tests with 50 rooms and 100 clients passed locally. Chromium verified disconnection and recovery of both players using the local server.
+
+Local validation on 2027-01-01: 139 tests passed, none failed; one optional test skipped and production build succeeded after adding Object Pool.
 
 The public deployment has received an initial functional check. Extended production and user evaluation will continue to be documented.

@@ -3,6 +3,7 @@ import { localPlayerName, normalizeName, fitLabel } from '../rendering/PlayerLab
 import { KeyboardControls } from '../ui/KeyboardControls.mjs';
 import { language, t } from '../i18n/LanguageManager.mjs';
 import { CanvasScene } from '../rendering/CanvasScene.js';
+import { ObjectPool } from '../core/ObjectPool.mjs';
 import { advanceBall } from '../../../shared/PongPhysics.cjs';
 const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
 import { createPortalState, advancePortals } from '../../../shared/PortalPhysics.cjs';
@@ -82,8 +83,14 @@ export class GameScene extends CanvasScene {
         this.haloPelota = this.add.graphics().setDepth(9);
         this.estelaPelota = this.add.graphics().setDepth(7);
         this.historialPelota = [];
+        this.poolEstela = new ObjectPool(() => ({ x: 0, y: 0 }), {
+            initialSize: 11, maxRetained: 11
+        });
 
         this.particulas = [];
+        this.poolParticulas = new ObjectPool(() => ({
+            x: 0, y: 0, vx: 0, vy: 0, vida: 0, total: 0, color: 0, radio: 0
+        }), { maxRetained: 128 });
         this.efectos = this.add.graphics().setDepth(13);
         this.destellos = [];
 
@@ -218,7 +225,7 @@ export class GameScene extends CanvasScene {
         }
         if(this.scenes.accessibility.reducedMotion() && (this.enPausa||this.partidaTerminada)){
             for(const node of [this.estelaPelota,this.lucesPalas,this.haloPelota,this.efectos])node?.clear();
-            this.historialPelota=[];this.particulas=[];this.textoPuntos1.setScale(1).setAlpha(1);this.textoPuntos2.setScale(1).setAlpha(1);
+            this.limpiarEstela();this.limpiarParticulas();this.textoPuntos1.setScale(1).setAlpha(1);this.textoPuntos2.setScale(1).setAlpha(1);
             this.actualizarDestellos(0);this.dibujarPortales();
         }
     }
@@ -285,23 +292,33 @@ export class GameScene extends CanvasScene {
 
             const rapidez = 55 + Math.random() * 115;
 
-            this.particulas.push({
-                x,
-                y,
-                vx: Math.cos(angulo) * rapidez,
-                vy: Math.sin(angulo) * rapidez,
-                vida: 360 + Math.random() * 240,
-                total: 600,
-                color,
-                radio: 1.5 + Math.random() * 2
-            });
+            const p = this.poolParticulas.acquire();
+            p.x = x;
+            p.y = y;
+            p.vx = Math.cos(angulo) * rapidez;
+            p.vy = Math.sin(angulo) * rapidez;
+            p.vida = 360 + Math.random() * 240;
+            p.total = 600;
+            p.color = color;
+            p.radio = 1.5 + Math.random() * 2;
+            this.particulas.push(p);
         }
+    }
+
+    limpiarEstela() {
+        this.poolEstela?.releaseAll();
+        if (this.historialPelota) this.historialPelota.length = 0;
+    }
+
+    limpiarParticulas() {
+        this.poolParticulas?.releaseAll();
+        if (this.particulas) this.particulas.length = 0;
     }
 
     actualizarVisuales(delta) {
         if(this.scenes.accessibility?.reducedMotion()){
             for(const node of [this.estrellas,this.estelaPelota,this.lucesPalas,this.haloPelota,this.efectos])node.clear();
-            this.historialPelota=[];this.particulas=[];
+            this.limpiarEstela();this.limpiarParticulas();
             this.textoPuntos1.setScale(1).setAlpha(1);this.textoPuntos2.setScale(1).setAlpha(1);
             this.brilloPuntos1=this.brilloPuntos2=this.brilloPala1=this.brilloPala2=0;
             this.actualizarDestellos(0);this.dibujarPortales();return;
@@ -367,14 +384,14 @@ export class GameScene extends CanvasScene {
 
         // Una reconstrucción estática (delta 0) no consume la estela.
         if (delta > 0 || this.historialPelota.length === 0) {
-            this.historialPelota.unshift({
-                x: this.pelota.x,
-                y: this.pelota.y
-            });
-        }
-
-        if (this.historialPelota.length > 11) {
-            this.historialPelota.pop();
+            // Recuperar la muestra más antigua antes de pedir otra.
+            if (this.historialPelota.length === 11) {
+                this.poolEstela.release(this.historialPelota.pop());
+            }
+            const p = this.poolEstela.acquire();
+            p.x = this.pelota.x;
+            p.y = this.pelota.y;
+            this.historialPelota.unshift(p);
         }
 
         this.estelaPelota.clear();
@@ -417,6 +434,7 @@ export class GameScene extends CanvasScene {
 
             if (p.vida <= 0) {
                 this.particulas.splice(i, 1);
+                this.poolParticulas.release(p);
                 continue;
             }
 
@@ -700,7 +718,7 @@ export class GameScene extends CanvasScene {
                         this.crearDestello(portal.x, portal.y, color);
                         this.crearParticulas(portal.x, portal.y, color, 18);
                     }
-                    this.historialPelota = [];
+                    this.limpiarEstela();
                     this.eliminarPortales(true);
                 }
             });
@@ -1072,7 +1090,11 @@ export class GameScene extends CanvasScene {
             this.renderer.canvas.focus?.({ preventScroll: true });
     }
 
-    destroy() { this.focusLayer?.destroy(); }
+    destroy() {
+        this.limpiarEstela();
+        this.limpiarParticulas();
+        this.focusLayer?.destroy();
+    }
 
     reflejarAlturaIA(y) {
         const recorrido = 580;
@@ -1402,7 +1424,7 @@ export class GameScene extends CanvasScene {
         this.velocidadX = 250 * direccion;
         this.velocidadY = 180;
         this.ultimoJugador = null;
-        this.historialPelota = [];
+        this.limpiarEstela();
     }
 
     comprobarVictoria() {

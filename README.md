@@ -74,6 +74,21 @@ The deployment uses a Vercel Node.js function for REST and WebSocket on the same
 | No accounts or rankings | Focus on real-time communication and avoid unnecessary data retention. |
 | Desktop scope | Prioritize keyboard and mouse interaction and interface consistency. |
 
+### Design and programming patterns
+
+| Pattern | Project implementation |
+|---|---|
+| Observer | Events from `LobbyClient`, `LanguageManager` and `RoomService` notify subscribed scenes and services of changes. |
+| Factory (factory functions) | `SceneManager` registers functions that construct scenes on demand; no Factory Method class hierarchy is required. |
+| Composite | `CanvasScene` nodes form a hierarchy: containers draw and manage their children through the same interface. |
+| Template Method | `CanvasScene.frame()` defines the update and rendering sequence, with specialized behavior in the scenes. |
+| Facade | `LobbyClient` provides a high-level interface for online operations and orchestrates the REST client, WebSocket and session. |
+| Object Pool | `ObjectPool` reuses particle records for collisions, points and portals, and ball-trail position samples in local and online modes. |
+
+Other patterns and principles include dependency injection in clients and services (including Redis and in-memory stores for testing), Publish/Subscribe to distribute events across instances, and the Game Loop for continuous updates.
+
+The client Object Pool is scoped to each scene instance. The trail reserves 11 records; the particle pool retains up to 128 idle records and grows on demand if more particles are active. No effect is dropped because of this limit. Records are returned when no longer used, when clearing the trail after a discontinuous position change, or when releasing effects for reduced motion or scene exit. Colors, effect durations, particle counts and physics are preserved. Tests verify reuse and bounded idle storage, not an FPS improvement or total memory reduction.
+
 ## REST API
 
 | Method | Route | Purpose |
@@ -192,6 +207,8 @@ The first four phases are grouped as a historical stage rather than assigning re
 | Phase 10.1 dependency audit | 0 vulnerabilities reported by `npm audit` |
 | Local concurrency | 50 rooms, 100 clients and 500 pings; six passing test cases |
 | Browser | Chromium: navigation, pause, local online match, chat and reconnection |
+
+**2027-01-01 validation (Object Pool):** 139 tests passed, none failed, and one optional real Redis test skipped. Production build succeeded. Seven tests were added: four pool tests and three scene integration tests. Over 1,000 trail updates, 11 position records are reused; browser FPS improvements have not yet been measured.
 
 The automated real Redis test requires a separate testing service; it was not run against production Redis. Concurrency figures describe the local server and do not guarantee Vercel or Upstash capacity.
 
