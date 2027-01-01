@@ -84,8 +84,9 @@ El despliegue utiliza una función Node.js en Vercel con REST y WebSocket en el 
 | Template Method | `CanvasScene.frame()` fija el proceso de actualización y dibujado, con comportamiento especializado en las escenas. |
 | Facade | `LobbyClient` ofrece una interfaz de alto nivel para las operaciones online y orquesta el cliente REST, WebSocket y la sesión. |
 | Object Pool | `ObjectPool` reutiliza los registros de partículas de impactos, puntos y portales, y las muestras de posición de la estela de la pelota; se aplica en local y online. |
-
-Otros patrones y principios: inyección de dependencias en los clientes y servicios (incluidos los almacenes Redis y en memoria para pruebas), Publish/Subscribe para distribuir eventos entre instancias y Game Loop para la actualización continua.
+| **Game Loop** | Ciclo continuo de actualización y renderizado mediante `requestAnimationFrame` en el cliente; simulación independiente de paso fijo con objetivo de 60 actualizaciones por segundo en el servidor. |
+| Dependency Injection | Los clientes y servicios reciben sus dependencias mediante sus constructores o configuración, incluidos los almacenes Redis y en memoria intercambiables para las pruebas. |
+| Publish/Subscribe | Redis distribuye los eventos entre instancias del servidor. |
 
 El Object Pool del cliente se utiliza por instancia de escena. La estela reserva 11 registros; la reserva de partículas conserva hasta 128 registros libres y crece bajo demanda si hay más partículas activas. No se descartan efectos por alcanzar ese límite. Los registros se devuelven al finalizar su uso, al limpiar la estela por un cambio de posición discontinuo o al liberar los efectos por movimiento reducido o salida de escena. Se mantienen los colores, las duraciones, las cantidades de partículas y la física. Las pruebas verifican la reutilización y el límite de la reserva; no constituyen una medición de mejora de FPS ni del consumo total de memoria.
 

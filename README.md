@@ -84,8 +84,9 @@ The deployment uses a Vercel Node.js function for REST and WebSocket on the same
 | Template Method | `CanvasScene.frame()` defines the update and rendering sequence, with specialized behavior in the scenes. |
 | Facade | `LobbyClient` provides a high-level interface for online operations and orchestrates the REST client, WebSocket and session. |
 | Object Pool | `ObjectPool` reuses particle records for collisions, points and portals, and ball-trail position samples in local and online modes. |
-
-Other patterns and principles include dependency injection in clients and services (including Redis and in-memory stores for testing), Publish/Subscribe to distribute events across instances, and the Game Loop for continuous updates.
+| **Game Loop** | Continuous update and rendering cycle via `requestAnimationFrame` on the client; an independent fixed-step simulation targets 60 updates per second on the server. |
+| Dependency Injection | Clients and services receive dependencies through their constructors or configuration, including interchangeable Redis and in-memory stores for testing. |
+| Publish/Subscribe | Redis distributes events between server instances. |
 
 The client Object Pool is scoped to each scene instance. The trail reserves 11 records; the particle pool retains up to 128 idle records and grows on demand if more particles are active. No effect is dropped because of this limit. Records are returned when no longer used, when clearing the trail after a discontinuous position change, or when releasing effects for reduced motion or scene exit. Colors, effect durations, particle counts and physics are preserved. Tests verify reuse and bounded idle storage, not an FPS improvement or total memory reduction.
 
